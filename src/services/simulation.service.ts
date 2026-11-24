@@ -1,0 +1,235 @@
+import "server-only";
+import { compareStrategies, runStrategy, type StrategyResult } from "@/algorithms/allocation";
+import { prisma } from "@/lib/db/client";
+import { AppError, notFound } from "@/lib/errors";
+import { analyseRoutes } from "@/lib/simulation/route-analysis";
+import type { StoredRouteMetrics, StoredStrategyResult, StoredStrategyResults } from "@/lib/simulation/types";
+import { runSimulationSchema } from "@/lib/validations/schemas";
+import type { AllocationStrategy, RunMode, ScenarioSnapshot } from "@/types/domain";
+import { assertSimulatable, captureScenarioSnapshot } from "@/services/scenario.service";
+import type { Prisma } from "@/generated/prisma/client";
+
+/**
+ * Executes a simulation and persists it.
+ *
+ * 1. Capture one immutable snapshot of the scenario.
+ * 2. Run the selected strategy, or both on independent copies (COMPARISON).
+ * 3. Run Dijkstra on the snapshot's road network.
+ * 4. Save the run, its allocation lines and its routes in one transaction.
+ *
+ * The live scenario (inventory, requests) is never modified: simulations
+ * are what-if experiments.
+ */
+export async function runSimulation(input: { mode: RunMode }) {
+  const { mode } = runSimulationSchema.parse(input);
+  const snapshot = await captureScenarioSnapshot();
+  assertSimulatable(snapshot);
+  return executeAndPersist(mode, snapshot);
+}
+
+export async function executeAndPersist(mode: RunMode, snapshot: ScenarioSnapshot) {
+  const results: StrategyResult[] =
+    mode === "COMPARISON"
+      ? Object.values(compareStrategies(snapshot))
+      : [runStrategy(mode, snapshot)];
+
+  const routeAnalysis = analyseRoutes({
+    depotNodeId: snapshot.depot?.nodeId ?? null,
+    nodes: snapshot.nodes,
+    roads: snapshot.roads,
+    shelters: snapshot.shelters,
+  });
+
+  const storedResults: StoredStrategyResults = {};
+  for (const result of results) {
+    storedResults[result.strategy] = {
+      ...result,
+      shelters: result.shelters.map(({ lines: _lines, ...outcome }) => outcome),
+    };
+  }
+  const { routes, ...routeSummary } = routeAnalysis;
+  const routeMetrics: StoredRouteMetrics = { ...routeSummary, depotName: snapshot.depot?.name ?? null };
+
+  const allocationRows = results.flatMap((result) =>
+    result.shelters.flatMap((shelter) =>
+      shelter.lines.map((line) => ({
+        strategy: result.strategy,
+        processingPosition: shelter.processingPosition,
+        shelterId: shelter.shelterId,
+        shelterCode: shelter.shelterCode,
+        shelterName: shelter.shelterName,
+        urgency: shelter.urgency,
+        resourceId: line.resourceId,
+        resourceCode: line.resourceCode,
+        resourceName: line.resourceName,
+        unit: line.unit,
+        requested: line.requested,
+        allocated: line.allocated,
+        unmet: line.unmet,
+        stockBefore: line.stockBefore,
+        stockAfter: line.stockAfter,
+      })),
+    ),
+  );
+
+  const algorithmMs =
+    results.reduce((total, result) => total + result.durationMs, 0) + (routeAnalysis.metrics?.durationMs ?? 0);
+
+  // Nested writes run in a single transaction.
+  return prisma.simulationRun.create({
+    data: {
+      scenarioId: snapshot.scenarioId,
+      scenarioName: snapshot.scenarioName,
+      mode,
+      scenarioSnapshot: toJson(snapshot),
+      strategyResults: toJson(storedResults),
+      routeMetrics: toJson(routeMetrics),
+      totalRequested: results[0].summary.totalRequested,
+      totalInitialStock: results[0].summary.totalInitialStock,
+      shelterCount: snapshot.shelters.length,
+      durationMs: Math.round(algorithmMs * 1000) / 1000,
+      allocationResults: { createMany: { data: allocationRows } },
+      routeResults: {
+        createMany: {
+          data: routes.map((route) => ({
+            shelterId: route.shelterId,
+            shelterCode: route.shelterCode,
+            shelterName: route.shelterName,
+            reachable: route.reachable,
+            totalTravelTime: route.totalTravelTime,
+            hops: route.hops,
+            pathLabels: route.pathLabels,
+            pathNodeIds: route.pathNodeIds,
+          })),
+        },
+      },
+    },
+  });
+}
+
+function toJson(value: unknown): Prisma.InputJsonValue {
+  return JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
+}
+
+/* ------------------------------------------------------------------ */
+/* Reading history                                                    */
+/* ------------------------------------------------------------------ */
+
+export async function listRuns(options: { page?: number; pageSize?: number } = {}) {
+  const pageSize = Math.min(Math.max(options.pageSize ?? 20, 1), 100);
+  const page = Math.max(options.page ?? 1, 1);
+  const [total, runs] = await prisma.$transaction([
+    prisma.simulationRun.count(),
+    prisma.simulationRun.findMany({
+      orderBy: { executedAt: "desc" },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+      select: runListSelect,
+    }),
+  ]);
+  return {
+    total,
+    page,
+    pageSize,
+    pageCount: Math.max(1, Math.ceil(total / pageSize)),
+    runs: runs.map(toRunListItem),
+  };
+}
+
+const runListSelect = {
+  id: true,
+  runNumber: true,
+  scenarioName: true,
+  mode: true,
+  executedAt: true,
+  totalRequested: true,
+  totalInitialStock: true,
+  shelterCount: true,
+  durationMs: true,
+  strategyResults: true,
+} as const;
+
+type RunListRow = Prisma.SimulationRunGetPayload<{ select: typeof runListSelect }>;
+
+function toRunListItem(row: RunListRow) {
+  const { strategyResults, ...rest } = row;
+  const results = strategyResults as unknown as StoredStrategyResults;
+  return {
+    ...rest,
+    strategies: (Object.values(results).filter(Boolean) as StoredStrategyResult[]).map((result) => ({
+      strategy: result.strategy,
+      totalAllocated: result.summary.totalAllocated,
+      totalUnmet: result.summary.totalUnmet,
+      fullySatisfied: result.summary.fullySatisfied,
+      utilization: result.summary.utilization,
+    })),
+  };
+}
+export type RunListItem = ReturnType<typeof toRunListItem>;
+
+/** Full report for one run, rebuilt only from data stored with the run. */
+export async function getRunReport(id: string) {
+  const run = await prisma.simulationRun.findUnique({
+    where: { id },
+    include: {
+      allocationResults: { orderBy: [{ strategy: "asc" }, { processingPosition: "asc" }, { resourceCode: "asc" }] },
+      routeResults: { orderBy: { shelterCode: "asc" } },
+    },
+  });
+  if (!run) throw notFound("Simulation run");
+
+  const snapshot = run.scenarioSnapshot as unknown as ScenarioSnapshot;
+  const storedResults = run.strategyResults as unknown as StoredStrategyResults;
+  const routeMetrics = run.routeMetrics as unknown as StoredRouteMetrics;
+
+  const strategies = (Object.keys(storedResults) as AllocationStrategy[])
+    .sort()
+    .map((strategy) => {
+      const stored = storedResults[strategy] as StoredStrategyResult;
+      const lines = run.allocationResults.filter((row) => row.strategy === strategy);
+      return {
+        ...stored,
+        shelters: stored.shelters.map((shelter) => ({
+          ...shelter,
+          lines: lines.filter((line) => line.shelterId === shelter.shelterId),
+        })),
+      };
+    });
+
+  return {
+    id: run.id,
+    runNumber: run.runNumber,
+    scenarioId: run.scenarioId,
+    scenarioName: run.scenarioName,
+    mode: run.mode,
+    executedAt: run.executedAt,
+    durationMs: run.durationMs,
+    totalRequested: run.totalRequested,
+    totalInitialStock: run.totalInitialStock,
+    snapshot,
+    strategies,
+    routes: run.routeResults,
+    routeMetrics,
+  };
+}
+export type RunReport = Awaited<ReturnType<typeof getRunReport>>;
+
+export async function getRunReports(ids: string[]) {
+  if (ids.length < 2) throw new AppError("VALIDATION", "Select two runs to compare.");
+  return Promise.all(ids.map((id) => getRunReport(id)));
+}
+
+/** Permanently deletes one run (explicit user action only). */
+export async function deleteRun(id: string) {
+  if (!(await prisma.simulationRun.findUnique({ where: { id } }))) throw notFound("Simulation run");
+  await prisma.simulationRun.delete({ where: { id } });
+}
+
+export async function getLatestRunId() {
+  const latest = await prisma.simulationRun.findFirst({ orderBy: { executedAt: "desc" }, select: { id: true } });
+  return latest?.id ?? null;
+}
+
+export async function countRuns() {
+  return prisma.simulationRun.count();
+}

@@ -1,0 +1,57 @@
+"use client";
+
+import { useState } from "react";
+import { RotateCcw } from "lucide-react";
+import { resetDemoDataAction } from "@/actions/scenario.actions";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+
+export function ResetDemoCard({ runCount }: { runCount: number }) {
+  const [clearHistory, setClearHistory] = useState(false);
+
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        Replaces all shelters, requests, resources, the depot and the road network with the original fictional demo
+        scenario (3 resources, 4 shelters, 8 roads).
+      </p>
+      <Label className="flex items-start gap-2 font-normal">
+        <Checkbox
+          checked={clearHistory}
+          onCheckedChange={(checked) => setClearHistory(checked === true)}
+          className="mt-0.5"
+        />
+        <span>
+          Also delete all simulation history ({runCount} run{runCount === 1 ? "" : "s"})
+          <span className="block text-xs text-muted-foreground">Off by default. History is kept unless you tick this.</span>
+        </span>
+      </Label>
+      <ConfirmDialog
+        trigger={
+          <Button variant="destructive">
+            <RotateCcw /> Reset demo data
+          </Button>
+        }
+        title="Reset to the demo scenario?"
+        description={
+          <>
+            <p>All current shelters, requests, resources, stock adjustments and roads will be replaced.</p>
+            <p>
+              {clearHistory ? (
+                <strong className="text-destructive">All {runCount} simulation runs will also be permanently deleted.</strong>
+              ) : (
+                "Simulation history will be kept."
+              )}
+            </p>
+          </>
+        }
+        confirmLabel="Reset data"
+        action={() => resetDemoDataAction({ clearHistory })}
+        successMessage={clearHistory ? "Demo data restored and history cleared" : "Demo data restored (history kept)"}
+        onSuccess={() => setClearHistory(false)}
+      />
+    </div>
+  );
+}
