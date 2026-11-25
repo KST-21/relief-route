@@ -36,12 +36,13 @@ import {
 import { RUN_MODE_LABEL, STRATEGY_LABEL } from "@/types/domain";
 import { getDashboardData } from "@/services/dashboard.service";
 import { Suspense } from "react";
+import Loading from "../loading";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
 export default function DashboardPage() {
   return (
-    <Suspense fallback={<div className="p-6">Loading dashboard...</div>}>
+    <Suspense fallback={<Loading />}>
       <DashboardContent />
     </Suspense>
   );
