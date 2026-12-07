@@ -34,12 +34,12 @@ export interface RouteAnalysis {
   settledOrder: string[];
 }
 
-export function analyseRoutes(input: {
+export const analyseRoutes = (input: {
   depotNodeId: string | null;
   nodes: readonly GraphNodeSnapshot[];
   roads: readonly RoadSnapshot[];
   shelters: readonly Pick<ShelterSnapshot, "id" | "code" | "name" | "nodeId">[];
-}): RouteAnalysis {
+}): RouteAnalysis => {
   const graph = buildGraph(input.nodes, input.roads);
   const labelById = new Map(input.nodes.map((node) => [node.id, node.label]));
   const graphStats = {
@@ -105,4 +105,4 @@ export function analyseRoutes(input: {
     metrics: result.metrics,
     settledOrder: result.settledOrder.map((id) => labelById.get(id) ?? id),
   };
-}
+};

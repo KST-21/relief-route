@@ -8,7 +8,8 @@ import { DeleteShelterButton } from "@/components/shelters/delete-shelter-button
 import { ShelterFormDialog } from "@/components/shelters/shelter-form-dialog";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { formatDateTime, formatNumber } from "@/lib/utils/format";
+import { formatNumber } from "@/lib/utils/format";
+import { DateTime } from "@/components/shared/date-time";
 import { URGENCY_PRIORITY, type UrgencyLevel } from "@/types/domain";
 
 export interface ShelterRow {
@@ -69,7 +70,7 @@ const shelterColumns = columns.columns([
     header: "Registered",
     enableGlobalFilter: false,
     sortFn: "datetime",
-    cell: (info) => <span className="text-xs text-muted-foreground">{formatDateTime(info.getValue())}</span>,
+    cell: (info) => <span className="text-xs text-muted-foreground"><DateTime value={info.getValue()} /></span>,
   }),
   columns.display({
     id: "actions",
@@ -103,7 +104,7 @@ const shelterColumns = columns.columns([
   }),
 ]);
 
-export function SheltersTable({ shelters }: { shelters: ShelterRow[] }) {
+export const SheltersTable = ({ shelters }: { shelters: ShelterRow[] }) => {
   return (
     <DataTable
       columns={shelterColumns}
@@ -113,4 +114,4 @@ export function SheltersTable({ shelters }: { shelters: ShelterRow[] }) {
       emptyMessage="No shelters registered yet."
     />
   );
-}
+};

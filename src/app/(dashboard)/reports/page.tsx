@@ -1,79 +1,91 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import Link from "next/link";
-import { ArrowRight, BarChart3 } from "lucide-react";
+import { BarChart3, Truck } from "lucide-react";
+import { AllocationsTable } from "@/components/reports/allocations-table";
 import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { StatCard } from "@/components/shared/stat-card";
 import { PaginationLinks } from "@/components/history/pagination-links";
-import { formatDateTime, formatNumber, formatPercent } from "@/lib/utils/format";
-import { RUN_MODE_LABEL, STRATEGY_LABEL } from "@/types/domain";
-import { listRuns } from "@/services/simulation.service";
+import { Button } from "@/components/ui/button";
+import { formatNumber } from "@/lib/utils/format";
+import {
+  getAllocationTotals,
+  listAllocations,
+} from "@/services/allocation.service";
+import { Suspense } from "react";
+import Loading from "../loading";
 
 export const metadata: Metadata = { title: "Reports" };
 
-export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+const ReportsPage = ({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) => {
+  return (
+    <Suspense fallback={<Loading />}>
+      <ReportsPageContent searchParams={searchParams} />
+    </Suspense>
+  );
+};
+
+export default ReportsPage;
+
+const ReportsPageContent = async ({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) => {
   await connection(); // read live data at request time
   const { page } = await searchParams;
-  const result = await listRuns({ page: Number(page) || 1, pageSize: 12 });
+  const [result, totals] = await Promise.all([
+    listAllocations({ page: Number(page) || 1, pageSize: 20 }),
+    getAllocationTotals(),
+  ]);
+
+  const allocateButton = (
+    <Button asChild>
+      <Link href="/allocate">
+        <Truck /> Allocate supplies
+      </Link>
+    </Button>
+  );
 
   return (
     <>
-      <PageHeader
-        title="Reports"
-        description="Detailed report for every simulation run: inputs, allocations, unmet demand, routes and measured algorithm metrics."
-      />
-      {result.runs.length === 0 ? (
+      <PageHeader title="Reports" actions={allocateButton} />
+      {result.total === 0 ? (
         <EmptyState
           icon={BarChart3}
-          title="No reports yet"
-          description="Run the allocation simulator to generate your first report."
-          action={
-            <Button asChild>
-              <Link href="/simulation">Open simulator</Link>
-            </Button>
-          }
+          title="Nothing allocated yet"
+          description="Confirmed allocations appear here. Simulations are what-if runs and are listed in Simulation History."
+          action={allocateButton}
         />
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {result.runs.map((run) => (
-              <Card key={run.id} className="gap-4">
-                <CardHeader>
-                  <div className="flex items-center justify-between gap-2">
-                    <CardTitle>Run #{run.runNumber}</CardTitle>
-                    <Badge variant="secondary">{RUN_MODE_LABEL[run.mode]}</Badge>
-                  </div>
-                  <CardDescription>
-                    {run.scenarioName} · {formatDateTime(run.executedAt)}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  <dl className="space-y-1 text-sm">
-                    {run.strategies.map((strategy) => (
-                      <div key={strategy.strategy} className="flex justify-between gap-2">
-                        <dt className="text-muted-foreground">{STRATEGY_LABEL[strategy.strategy]}</dt>
-                        <dd className="tabular-nums">
-                          {formatNumber(strategy.totalAllocated)} / {formatNumber(run.totalRequested)} ·{" "}
-                          {formatPercent(strategy.utilization)} used
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                  <Button variant="outline" size="sm" className="w-full" asChild>
-                    <Link href={`/reports/${run.id}`}>
-                      Open report <ArrowRight />
-                    </Link>
-                  </Button>
-                </CardContent>
-              </Card>
-            ))}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <StatCard
+              label="Allocations"
+              value={formatNumber(totals.count)}
+              icon={BarChart3}
+            />
+            <StatCard
+              label="Units allocated"
+              value={formatNumber(totals.totalQuantity)}
+              hint="All resources combined"
+              icon={Truck}
+            />
           </div>
-          <PaginationLinks basePath="/reports" page={result.page} pageCount={result.pageCount} total={result.total} />
+          <AllocationsTable allocations={result.allocations} />
+          <PaginationLinks
+            basePath="/reports"
+            page={result.page}
+            pageCount={result.pageCount}
+            total={result.total}
+          />
         </>
       )}
     </>
   );
-}
+};

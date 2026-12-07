@@ -12,7 +12,7 @@ import { useServerAction } from "@/hooks/use-server-action";
 import { depotSchema, scenarioSchema, type ScenarioInput, type ScenarioValues } from "@/lib/validations/schemas";
 import type { z } from "zod";
 
-export function ScenarioForm({ scenario }: { scenario: { name: string; description: string | null } }) {
+export const ScenarioForm = ({ scenario }: { scenario: { name: string; description: string | null } }) => {
   const { pending, run } = useServerAction();
   const form = useForm<ScenarioInput, unknown, ScenarioValues>({
     resolver: zodResolver(scenarioSchema),
@@ -46,11 +46,11 @@ export function ScenarioForm({ scenario }: { scenario: { name: string; descripti
       </FieldGroup>
     </form>
   );
-}
+};
 
 type DepotInput = z.input<typeof depotSchema>;
 
-export function DepotForm({ depot }: { depot: { name: string } | null }) {
+export const DepotForm = ({ depot }: { depot: { name: string } | null }) => {
   const { pending, run } = useServerAction();
   const form = useForm<DepotInput>({
     resolver: zodResolver(depotSchema),
@@ -79,4 +79,4 @@ export function DepotForm({ depot }: { depot: { name: string } | null }) {
       </FieldGroup>
     </form>
   );
-}
+};

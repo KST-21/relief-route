@@ -4,12 +4,13 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FileText, GitCompareArrows } from "lucide-react";
-import { DeleteRunButton } from "@/components/reports/delete-run-button";
+import { DeleteRunButton } from "@/components/simulation/delete-run-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatDateTime, formatMs, formatNumber, formatPercent } from "@/lib/utils/format";
+import { formatMs, formatNumber, formatPercent } from "@/lib/utils/format";
+import { DateTime } from "@/components/shared/date-time";
 import { RUN_MODE_LABEL, STRATEGY_LABEL, type AllocationStrategy, type RunMode } from "@/types/domain";
 
 export interface RunRow {
@@ -25,7 +26,7 @@ export interface RunRow {
 }
 
 /** Run list with optional selection of two runs for comparison. */
-export function RunsTable({ runs, selectable = false }: { runs: RunRow[]; selectable?: boolean }) {
+export const RunsTable = ({ runs, selectable = false }: { runs: RunRow[]; selectable?: boolean }) => {
   const [selected, setSelected] = useState<string[]>([]);
   const router = useRouter();
 
@@ -77,7 +78,7 @@ export function RunsTable({ runs, selectable = false }: { runs: RunRow[]; select
                   </TableCell>
                 ) : null}
                 <TableCell>
-                  <Link href={`/reports/${run.id}`} className="font-medium text-primary hover:underline">
+                  <Link href={`/history/${run.id}`} className="font-medium text-primary hover:underline">
                     #{run.runNumber}
                   </Link>
                   <span className="block max-w-48 truncate text-xs text-muted-foreground">{run.scenarioName}</span>
@@ -85,7 +86,7 @@ export function RunsTable({ runs, selectable = false }: { runs: RunRow[]; select
                 <TableCell>
                   <Badge variant="secondary">{RUN_MODE_LABEL[run.mode]}</Badge>
                 </TableCell>
-                <TableCell className="text-xs text-muted-foreground">{formatDateTime(run.executedAt)}</TableCell>
+                <TableCell className="text-xs text-muted-foreground"><DateTime value={run.executedAt} /></TableCell>
                 <TableCell className="text-right tabular-nums">{formatNumber(run.totalRequested)}</TableCell>
                 <TableCell>
                   <ul className="space-y-0.5 text-xs">
@@ -102,7 +103,7 @@ export function RunsTable({ runs, selectable = false }: { runs: RunRow[]; select
                 <TableCell>
                   <div className="flex justify-end gap-0.5">
                     <Button variant="ghost" size="icon-sm" asChild>
-                      <Link href={`/reports/${run.id}`} aria-label={`Open report for run #${run.runNumber}`}>
+                      <Link href={`/history/${run.id}`} aria-label={`Open run #${run.runNumber}`}>
                         <FileText />
                       </Link>
                     </Button>
@@ -116,4 +117,4 @@ export function RunsTable({ runs, selectable = false }: { runs: RunRow[]; select
       </div>
     </div>
   );
-}
+};

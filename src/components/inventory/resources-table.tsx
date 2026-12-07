@@ -116,7 +116,7 @@ const resourceColumns = columns.columns([
   }),
 ]);
 
-export function ResourcesTable({ resources }: { resources: ResourceRow[] }) {
+export const ResourcesTable = ({ resources }: { resources: ResourceRow[] }) => {
   return (
     <DataTable
       columns={resourceColumns}
@@ -126,4 +126,4 @@ export function ResourcesTable({ resources }: { resources: ResourceRow[] }) {
       emptyMessage="No resources yet."
     />
   );
-}
+};

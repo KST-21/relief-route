@@ -4,20 +4,33 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
-import { ComparisonTable } from "@/components/reports/comparison-table";
-import { RouteResultsTable } from "@/components/reports/route-results-table";
+import { ComparisonTable } from "@/components/simulation/comparison-table";
+import { RouteResultsTable } from "@/components/simulation/route-results-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AppError } from "@/lib/errors";
-import { formatDateTime, formatNumber } from "@/lib/utils/format";
+import { formatNumber } from "@/lib/utils/format";
+import { DateTime } from "@/components/shared/date-time";
 import { RUN_MODE_LABEL, STRATEGY_LABEL } from "@/types/domain";
 import { getRunReports, type RunReport } from "@/services/simulation.service";
+import { Suspense } from "react";
+import Loading from "../../loading";
 
 export const metadata: Metadata = { title: "Compare runs" };
 
-export default async function CompareRunsPage({ searchParams }: { searchParams: Promise<{ a?: string; b?: string }> }) {
+const CompareRunsPage = ({ searchParams }: { searchParams: Promise<{ a?: string; b?: string }> }) => {
+  return (
+    <Suspense fallback={<Loading />}>
+      <CompareRunsPageContent searchParams={searchParams} />
+    </Suspense>
+  );
+};
+
+export default CompareRunsPage;
+
+const CompareRunsPageContent = async ({ searchParams }: { searchParams: Promise<{ a?: string; b?: string }> }) => {
   await connection(); // read live data at request time
   const { a, b } = await searchParams;
   if (!a || !b) notFound();
@@ -65,7 +78,7 @@ export default async function CompareRunsPage({ searchParams }: { searchParams: 
                 <Badge variant="secondary">{RUN_MODE_LABEL[report.mode]}</Badge>
               </CardTitle>
               <CardDescription>
-                {report.scenarioName} · {formatDateTime(report.executedAt)}
+                {report.scenarioName} · <DateTime value={report.executedAt} />
               </CardDescription>
             </CardHeader>
             <CardContent className="text-sm">
@@ -74,7 +87,7 @@ export default async function CompareRunsPage({ searchParams }: { searchParams: 
                 {report.snapshot.roads.length} roads ({report.snapshot.roads.filter((r) => r.blocked).length} blocked)
               </p>
               <Button variant="link" className="h-auto p-0" asChild>
-                <Link href={`/reports/${report.id}`}>Open full report</Link>
+                <Link href={`/history/${report.id}`}>Open full run</Link>
               </Button>
             </CardContent>
           </Card>
@@ -141,4 +154,4 @@ export default async function CompareRunsPage({ searchParams }: { searchParams: 
       </div>
     </>
   );
-}
+};

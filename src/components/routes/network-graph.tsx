@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useMemo } from "react";
+import { memo, useEffect, useMemo, useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
 import {
   Background,
@@ -21,6 +21,8 @@ import { cn } from "@/lib/utils";
 import type { NetworkNode, NetworkRoad } from "@/services/route.service";
 import type { UrgencyLevel } from "@/types/domain";
 
+const subscribeNoop = () => () => {};
+
 type GraphNodeData = {
   label: string;
   kind: "DEPOT" | "SHELTER";
@@ -36,7 +38,7 @@ type GraphNode = Node<GraphNodeData, "location">;
 // Both handles sit at the centre so straight edges join node centres.
 const centreHandle = "size-px! min-w-0! min-h-0! border-0! bg-transparent! opacity-0 top-1/2! left-1/2! pointer-events-none";
 
-const LocationNode = memo(function LocationNode({ data }: NodeProps<GraphNode>) {
+const LocationNode = memo(({ data }: NodeProps<GraphNode>) => {
   const isDepot = data.kind === "DEPOT";
   return (
     <div
@@ -67,10 +69,11 @@ const LocationNode = memo(function LocationNode({ data }: NodeProps<GraphNode>) 
     </div>
   );
 });
+LocationNode.displayName = "LocationNode";
 
 const nodeTypes = { location: LocationNode };
 
-export function NetworkGraph({
+export const NetworkGraph = ({
   nodes: networkNodes,
   roads,
   distances,
@@ -86,8 +89,10 @@ export function NetworkGraph({
   highlightedNodeIds: Set<string>;
   selectedNodeId: string | null;
   onSelectShelterNode: (nodeId: string) => void;
-}) {
+}) => {
   const { resolvedTheme } = useTheme();
+  // The resolved theme is only known on the client; render "light" until hydrated.
+  const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false);
 
   const builtNodes = useMemo<GraphNode[]>(
     () =>
@@ -168,7 +173,7 @@ export function NetworkGraph({
         fitViewOptions={{ padding: 0.2 }}
         minZoom={0.3}
         maxZoom={2}
-        forceColorMode={resolvedTheme === "dark" ? "dark" : "light"}
+        forceColorMode={mounted && resolvedTheme === "dark" ? "dark" : "light"}
         proOptions={{ hideAttribution: true }}
         aria-label="Road network graph"
       >
@@ -177,4 +182,4 @@ export function NetworkGraph({
       </ReactFlow>
     </div>
   );
-}
+};

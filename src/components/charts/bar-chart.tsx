@@ -22,7 +22,7 @@ export interface BarSeries {
  * Grouped (or stacked) bar chart. Data rows are plain objects keyed by
  * `categoryKey` plus one numeric field per series.
  */
-export function SimpleBarChart({
+export const SimpleBarChart = ({
   data,
   categoryKey,
   series,
@@ -38,7 +38,7 @@ export function SimpleBarChart({
   className?: string;
   layout?: "horizontal" | "vertical";
   ariaLabel: string;
-}) {
+}) => {
   const config = Object.fromEntries(
     series.map((entry) => [entry.key, { label: entry.label, color: entry.color }]),
   ) satisfies ChartConfig;
@@ -86,4 +86,4 @@ export function SimpleBarChart({
       </BarChart>
     </ChartContainer>
   );
-}
+};

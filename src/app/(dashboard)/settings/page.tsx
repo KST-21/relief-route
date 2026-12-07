@@ -4,13 +4,26 @@ import { PageHeader } from "@/components/layout/page-header";
 import { DepotForm, ScenarioForm } from "@/components/settings/scenario-form";
 import { ResetDemoCard } from "@/components/settings/reset-demo-card";
 import { ThemeSettings } from "@/components/settings/theme-settings";
+import { TimeZoneSettings } from "@/components/settings/time-zone-settings";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getActiveScenario, getDepot } from "@/services/scenario.service";
 import { countRuns } from "@/services/simulation.service";
+import { Suspense } from "react";
+import Loading from "../loading";
 
 export const metadata: Metadata = { title: "Settings" };
 
-export default async function SettingsPage() {
+const SettingsPage = () => {
+  return (
+    <Suspense fallback={<Loading />}>
+      <SettingsPageContent />
+    </Suspense>
+  );
+};
+
+export default SettingsPage;
+
+const SettingsPageContent = async () => {
   await connection(); // read live data at request time
   const [scenario, depot, runCount] = await Promise.all([
     getActiveScenario(),
@@ -46,10 +59,11 @@ export default async function SettingsPage() {
           <Card>
             <CardHeader>
               <CardTitle>Appearance</CardTitle>
-              <CardDescription>Choose light, dark or follow your system setting.</CardDescription>
+              <CardDescription>Theme and the time zone used for every date in the app.</CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-6">
               <ThemeSettings />
+              <TimeZoneSettings />
             </CardContent>
           </Card>
         </div>
@@ -65,4 +79,4 @@ export default async function SettingsPage() {
       </Card>
     </>
   );
-}
+};

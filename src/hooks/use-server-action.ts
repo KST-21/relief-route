@@ -8,13 +8,13 @@ import type { ActionResult } from "@/lib/errors";
  * Runs a server action inside a transition and reports the outcome with a
  * toast. Returns the result so callers can map field errors onto a form.
  */
-export function useServerAction() {
+export const useServerAction = () => {
   const [pending, startTransition] = useTransition();
 
-  function run<T>(
+  const run = <T>(
     action: () => Promise<ActionResult<T>>,
     options: { success?: string; onSuccess?: (data: T) => void; onError?: (result: Extract<ActionResult<T>, { ok: false }>) => void } = {},
-  ) {
+  ) => {
     startTransition(async () => {
       try {
         const result = await action();
@@ -29,7 +29,7 @@ export function useServerAction() {
         toast.error("The request could not be completed. Check your connection and try again.");
       }
     });
-  }
+  };
 
   return { pending, run };
-}
+};

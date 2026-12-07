@@ -42,10 +42,10 @@ export class InvalidGraphError extends Error {
 }
 
 /** Builds an undirected adjacency list. Throws `InvalidGraphError` on bad input. */
-export function buildGraph(
+export const buildGraph = (
   nodes: readonly Pick<GraphNodeSnapshot, "id">[],
   roads: readonly RoadSnapshot[],
-): Graph {
+): Graph => {
   const graph: Graph = new Map();
   for (const node of nodes) {
     if (graph.has(node.id)) throw new InvalidGraphError(`Duplicate node "${node.id}"`);
@@ -85,10 +85,10 @@ export function buildGraph(
   }
 
   return graph;
-}
+};
 
-export function edgeCount(graph: Graph): number {
+export const edgeCount = (graph: Graph): number => {
   let directed = 0;
   for (const edges of graph.values()) directed += edges.length;
   return directed / 2;
-}
+};

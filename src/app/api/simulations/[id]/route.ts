@@ -2,7 +2,7 @@ import { handleApi } from "@/lib/api";
 import { getRunReport } from "@/services/simulation.service";
 
 /** GET /api/simulations/:id — full stored report (snapshot, results, routes). */
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export const GET = async (_request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params;
   return handleApi(() => getRunReport(id));
-}
+};

@@ -11,7 +11,7 @@ if (!hasTestDatabase) {
   console.warn("[tests] TEST_DATABASE_URL is not set — database service tests are skipped.");
 }
 
-export async function resetToDemo() {
+export const resetToDemo = async (): Promise<void> => {
   const { resetDemoData } = await import("@/services/scenario.service");
   await resetDemoData({ clearHistory: true });
-}
+};

@@ -23,7 +23,7 @@ interface ResourceOption {
 
 type FormInput = z.input<typeof shelterRequestsSchema>;
 
-export function RequestsEditor({
+export const RequestsEditor = ({
   shelterId,
   resources,
   current,
@@ -31,7 +31,7 @@ export function RequestsEditor({
   shelterId: string;
   resources: ResourceOption[];
   current: Record<string, number>;
-}) {
+}) => {
   const { pending, run } = useServerAction();
   const form = useForm<FormInput, unknown, ShelterRequestsValues>({
     resolver: zodResolver(shelterRequestsSchema),
@@ -105,4 +105,4 @@ export function RequestsEditor({
       </div>
     </form>
   );
-}
+};

@@ -31,13 +31,13 @@ interface ExistingShelter {
   urgency: UrgencyLevel;
 }
 
-export function ShelterFormDialog({
+export const ShelterFormDialog = ({
   shelter,
   trigger,
 }: {
   shelter?: ExistingShelter;
   trigger: React.ReactNode;
-}) {
+}) => {
   const [open, setOpen] = useState(false);
   const isEdit = Boolean(shelter);
   const { pending, run } = useServerAction();
@@ -165,4 +165,4 @@ export function ShelterFormDialog({
       </DialogContent>
     </Dialog>
   );
-}
+};

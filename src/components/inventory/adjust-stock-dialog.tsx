@@ -34,13 +34,13 @@ const MODES = [
   { value: "SET", label: "Set exact level" },
 ] as const;
 
-export function AdjustStockDialog({
+export const AdjustStockDialog = ({
   resource,
   trigger,
 }: {
   resource: { id: string; name: string; unit: string; availableQuantity: number };
   trigger: React.ReactNode;
-}) {
+}) => {
   const [open, setOpen] = useState(false);
   const { pending, run } = useServerAction();
   const form = useForm<StockAdjustmentInput, unknown, StockAdjustmentValues>({
@@ -142,4 +142,4 @@ export function AdjustStockDialog({
       </DialogContent>
     </Dialog>
   );
-}
+};

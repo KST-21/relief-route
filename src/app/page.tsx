@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 
 export const instant = false;
 
-export default function Home() {
+const Home = () => {
   redirect("/dashboard");
-}
+};
+
+export default Home;

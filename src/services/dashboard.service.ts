@@ -2,17 +2,20 @@ import "server-only";
 import { prisma } from "@/lib/db/client";
 import type { StoredStrategyResult } from "@/lib/simulation/types";
 import { URGENCY_LEVELS, type UrgencyLevel } from "@/types/domain";
+import { getAllocationTotals, listAllocations } from "@/services/allocation.service";
 import { listResources } from "@/services/inventory.service";
 import { countRuns, getRunReport, listRuns } from "@/services/simulation.service";
 
 /** All dashboard figures, computed from persisted data. */
-export async function getDashboardData() {
-  const [resources, shelterCounts, pendingRequests, runCount, recent] = await Promise.all([
+export const getDashboardData = async () => {
+  const [resources, shelterCounts, pendingRequests, runCount, recent, allocationTotals, recentAllocations] = await Promise.all([
     listResources(),
     prisma.shelter.groupBy({ by: ["urgency"], orderBy: { urgency: "asc" }, _count: { _all: true } }),
     prisma.shelterRequest.count({ where: { quantity: { gt: 0 } } }),
     countRuns(),
-    listRuns({ page: 1, pageSize: 5 }),
+    listRuns({ page: 1, pageSize: 1 }),
+    getAllocationTotals(),
+    listAllocations({ page: 1, pageSize: 5 }),
   ]);
 
   const urgencyDistribution = URGENCY_LEVELS.map((urgency) => {
@@ -31,10 +34,12 @@ export async function getDashboardData() {
       shelters: urgencyDistribution.reduce((total, entry) => total + entry.count, 0),
       pendingRequests,
       completedRuns: runCount,
+      allocated: allocationTotals.totalQuantity,
+      allocations: allocationTotals.count,
     },
     resources,
     urgencyDistribution,
-    recentRuns: recent.runs,
+    recentAllocations: recentAllocations.allocations,
     latestRun: latestRun
       ? {
           id: latestRun.id,
@@ -49,5 +54,5 @@ export async function getDashboardData() {
         }
       : null,
   };
-}
+};
 export type DashboardData = Awaited<ReturnType<typeof getDashboardData>>;

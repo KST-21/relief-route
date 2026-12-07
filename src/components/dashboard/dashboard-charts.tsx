@@ -12,11 +12,11 @@ import {
 } from "@/components/ui/chart";
 import { STRATEGY_LABEL, URGENCY_LABEL, type AllocationStrategy, type UrgencyLevel } from "@/types/domain";
 
-export function InventoryChart({
+export const InventoryChart = ({
   resources,
 }: {
   resources: { name: string; availableQuantity: number; totalRequested: number }[];
-}) {
+}) => {
   return (
     <SimpleBarChart
       ariaLabel="Available stock and requested demand by resource"
@@ -32,7 +32,7 @@ export function InventoryChart({
       ]}
     />
   );
-}
+};
 
 const URGENCY_COLOR: Record<UrgencyLevel, string> = {
   CRITICAL: "var(--urgency-critical)",
@@ -41,7 +41,7 @@ const URGENCY_COLOR: Record<UrgencyLevel, string> = {
   LOW: "var(--urgency-low)",
 };
 
-export function UrgencyChart({ distribution }: { distribution: { urgency: UrgencyLevel; count: number }[] }) {
+export const UrgencyChart = ({ distribution }: { distribution: { urgency: UrgencyLevel; count: number }[] }) => {
   const config = Object.fromEntries(
     distribution.map((entry) => [entry.urgency, { label: URGENCY_LABEL[entry.urgency], color: URGENCY_COLOR[entry.urgency] }]),
   ) satisfies ChartConfig;
@@ -59,13 +59,13 @@ export function UrgencyChart({ distribution }: { distribution: { urgency: Urgenc
       </PieChart>
     </ChartContainer>
   );
-}
+};
 
-export function UtilizationChart({
+export const UtilizationChart = ({
   strategies,
 }: {
   strategies: { strategy: AllocationStrategy; resources: { resourceName: string; utilization: number; demandCoverage: number }[] }[];
-}) {
+}) => {
   const resourceNames = strategies[0]?.resources.map((resource) => resource.resourceName) ?? [];
   const data = resourceNames.map((name) => {
     const row: Record<string, string | number> = { resource: name };
@@ -88,4 +88,4 @@ export function UtilizationChart({
       }))}
     />
   );
-}
+};

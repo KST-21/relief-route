@@ -3,11 +3,11 @@ import { UrgencyBadge } from "@/components/shared/badges";
 import type { UrgencyLevel } from "@/types/domain";
 
 /** Displays a strategy's processing order as a numbered sequence. */
-export function ProcessingOrder({
+export const ProcessingOrder = ({
   items,
 }: {
   items: { code: string; urgency: UrgencyLevel; registrationOrder: number }[];
-}) {
+}) => {
   if (items.length === 0) return <p className="text-sm text-muted-foreground">No shelters.</p>;
   return (
     <ol className="flex flex-wrap items-center gap-1.5" aria-label="Processing order">
@@ -26,4 +26,4 @@ export function ProcessingOrder({
       ))}
     </ol>
   );
-}
+};

@@ -7,10 +7,22 @@ import { ShelterFormDialog } from "@/components/shelters/shelter-form-dialog";
 import { SheltersTable, type ShelterRow } from "@/components/shelters/shelters-table";
 import { Button } from "@/components/ui/button";
 import { listShelters } from "@/services/shelter.service";
+import { Suspense } from "react";
+import Loading from "../loading";
 
 export const metadata: Metadata = { title: "Shelters" };
 
-export default async function SheltersPage() {
+const SheltersPage = () => {
+  return (
+    <Suspense fallback={<Loading />}>
+      <SheltersPageContent />
+    </Suspense>
+  );
+};
+
+export default SheltersPage;
+
+const SheltersPageContent = async () => {
   await connection(); // read live data at request time
   const shelters = await listShelters();
   const rows: ShelterRow[] = shelters.map((shelter) => ({
@@ -41,11 +53,7 @@ export default async function SheltersPage() {
 
   return (
     <>
-      <PageHeader
-        title="Shelters"
-        description="Registered shelters, in registration order. Shelter records are held in a hash table keyed by shelter ID during allocation, so each lookup is O(1) on average."
-        actions={createButton}
-      />
+      <PageHeader title="Shelters" actions={createButton} />
       {rows.length === 0 ? (
         <EmptyState
           icon={Tent}
@@ -58,4 +66,4 @@ export default async function SheltersPage() {
       )}
     </>
   );
-}
+};

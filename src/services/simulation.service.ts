@@ -20,14 +20,14 @@ import type { Prisma } from "@/generated/prisma/client";
  * The live scenario (inventory, requests) is never modified: simulations
  * are what-if experiments.
  */
-export async function runSimulation(input: { mode: RunMode }) {
+export const runSimulation = async (input: { mode: RunMode }) => {
   const { mode } = runSimulationSchema.parse(input);
   const snapshot = await captureScenarioSnapshot();
   assertSimulatable(snapshot);
   return executeAndPersist(mode, snapshot);
-}
+};
 
-export async function executeAndPersist(mode: RunMode, snapshot: ScenarioSnapshot) {
+export const executeAndPersist = async (mode: RunMode, snapshot: ScenarioSnapshot) => {
   const results: StrategyResult[] =
     mode === "COMPARISON"
       ? Object.values(compareStrategies(snapshot))
@@ -105,20 +105,21 @@ export async function executeAndPersist(mode: RunMode, snapshot: ScenarioSnapsho
       },
     },
   });
-}
+};
 
-function toJson(value: unknown): Prisma.InputJsonValue {
+const toJson = (value: unknown): Prisma.InputJsonValue => {
   return JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
-}
+};
 
 /* ------------------------------------------------------------------ */
 /* Reading history                                                    */
 /* ------------------------------------------------------------------ */
 
-export async function listRuns(options: { page?: number; pageSize?: number } = {}) {
+export const listRuns = async (options: { page?: number; pageSize?: number } = {}) => {
   const pageSize = Math.min(Math.max(options.pageSize ?? 20, 1), 100);
   const page = Math.max(options.page ?? 1, 1);
-  const [total, runs] = await prisma.$transaction([
+  // A count and a page need no transaction (it would pin a pooled connection).
+  const [total, runs] = await Promise.all([
     prisma.simulationRun.count(),
     prisma.simulationRun.findMany({
       orderBy: { executedAt: "desc" },
@@ -134,7 +135,7 @@ export async function listRuns(options: { page?: number; pageSize?: number } = {
     pageCount: Math.max(1, Math.ceil(total / pageSize)),
     runs: runs.map(toRunListItem),
   };
-}
+};
 
 const runListSelect = {
   id: true,
@@ -151,7 +152,7 @@ const runListSelect = {
 
 type RunListRow = Prisma.SimulationRunGetPayload<{ select: typeof runListSelect }>;
 
-function toRunListItem(row: RunListRow) {
+const toRunListItem = (row: RunListRow) => {
   const { strategyResults, ...rest } = row;
   const results = strategyResults as unknown as StoredStrategyResults;
   return {
@@ -164,11 +165,11 @@ function toRunListItem(row: RunListRow) {
       utilization: result.summary.utilization,
     })),
   };
-}
+};
 export type RunListItem = ReturnType<typeof toRunListItem>;
 
 /** Full report for one run, rebuilt only from data stored with the run. */
-export async function getRunReport(id: string) {
+export const getRunReport = async (id: string) => {
   const run = await prisma.simulationRun.findUnique({
     where: { id },
     include: {
@@ -211,25 +212,25 @@ export async function getRunReport(id: string) {
     routes: run.routeResults,
     routeMetrics,
   };
-}
+};
 export type RunReport = Awaited<ReturnType<typeof getRunReport>>;
 
-export async function getRunReports(ids: string[]) {
+export const getRunReports = async (ids: string[]) => {
   if (ids.length < 2) throw new AppError("VALIDATION", "Select two runs to compare.");
   return Promise.all(ids.map((id) => getRunReport(id)));
-}
+};
 
 /** Permanently deletes one run (explicit user action only). */
-export async function deleteRun(id: string) {
+export const deleteRun = async (id: string) => {
   if (!(await prisma.simulationRun.findUnique({ where: { id } }))) throw notFound("Simulation run");
   await prisma.simulationRun.delete({ where: { id } });
-}
+};
 
-export async function getLatestRunId() {
+export const getLatestRunId = async () => {
   const latest = await prisma.simulationRun.findFirst({ orderBy: { executedAt: "desc" }, select: { id: true } });
   return latest?.id ?? null;
-}
+};
 
-export async function countRuns() {
+export const countRuns = async () => {
   return prisma.simulationRun.count();
-}
+};

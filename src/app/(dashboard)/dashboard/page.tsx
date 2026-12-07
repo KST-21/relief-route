@@ -10,13 +10,15 @@ import {
   PieChart,
   Tent,
   Timer,
+  Truck,
 } from "lucide-react";
 import {
   InventoryChart,
   UrgencyChart,
   UtilizationChart,
 } from "@/components/dashboard/dashboard-charts";
-import { RunsTable } from "@/components/history/runs-table";
+import { AllocationsTable } from "@/components/reports/allocations-table";
+import { DateTime } from "@/components/shared/date-time";
 import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { StatCard } from "@/components/shared/stat-card";
@@ -28,11 +30,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  formatDateTime,
-  formatNumber,
-  formatPercent,
-} from "@/lib/utils/format";
+import { formatNumber, formatPercent } from "@/lib/utils/format";
 import { RUN_MODE_LABEL, STRATEGY_LABEL } from "@/types/domain";
 import { getDashboardData } from "@/services/dashboard.service";
 import { Suspense } from "react";
@@ -40,15 +38,17 @@ import Loading from "../loading";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
-export default function DashboardPage() {
+const DashboardPage = () => {
   return (
     <Suspense fallback={<Loading />}>
       <DashboardContent />
     </Suspense>
   );
-}
+};
 
-async function DashboardContent() {
+export default DashboardPage;
+
+const DashboardContent = async () => {
   await connection(); // read live data at request time
   const data = await getDashboardData();
   const { totals, latestRun } = data;
@@ -57,13 +57,19 @@ async function DashboardContent() {
     <>
       <PageHeader
         title="Operations Dashboard"
-        description="Live overview of the fictional scenario. Every figure is calculated from the stored data."
         actions={
-          <Button asChild>
-            <Link href="/simulation">
-              <FlaskConical /> Run simulation
-            </Link>
-          </Button>
+          <>
+            <Button variant="outline" asChild>
+              <Link href="/simulation">
+                <FlaskConical /> Run simulation
+              </Link>
+            </Button>
+            <Button asChild>
+              <Link href="/allocate">
+                <Truck /> Allocate supplies
+              </Link>
+            </Button>
+          </>
         }
       />
 
@@ -86,17 +92,11 @@ async function DashboardContent() {
         />
         <StatCard
           label="Total allocated supplies"
-          value={
-            latestRun
-              ? latestRun.strategies
-                  .map((s) => formatNumber(s.summary.totalAllocated))
-                  .join(" / ")
-              : "—"
-          }
+          value={formatNumber(totals.allocated)}
           hint={
-            latestRun
-              ? `Latest run #${latestRun.runNumber}: ${latestRun.strategies.map((s) => STRATEGY_LABEL[s.strategy]).join(" / ")}`
-              : "No simulation run yet"
+            totals.allocations === 0
+              ? "Nothing allocated yet"
+              : `Across ${totals.allocations} allocation${totals.allocations === 1 ? "" : "s"}`
           }
           icon={PackageCheck}
         />
@@ -183,11 +183,16 @@ async function DashboardContent() {
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Allocation summary</CardTitle>
+            <CardTitle>Latest simulation</CardTitle>
             <CardDescription>
-              {latestRun
-                ? `Run #${latestRun.runNumber} · ${formatDateTime(latestRun.executedAt)}`
-                : "No runs yet."}
+              {latestRun ? (
+                <>
+                  Run #{latestRun.runNumber} ·{" "}
+                  <DateTime value={latestRun.executedAt} />
+                </>
+              ) : (
+                "No runs yet."
+              )}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -224,7 +229,7 @@ async function DashboardContent() {
                   </div>
                 ))}
                 <Button variant="outline" size="sm" className="w-full" asChild>
-                  <Link href={`/reports/${latestRun.id}`}>Open report</Link>
+                  <Link href={`/history/${latestRun.id}`}>Open run</Link>
                 </Button>
               </div>
             ) : (
@@ -239,25 +244,32 @@ async function DashboardContent() {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-2">
           <div className="space-y-1.5">
-            <CardTitle>Recent simulation history</CardTitle>
-            <CardDescription>Last five runs.</CardDescription>
+            <CardTitle>Recent allocations</CardTitle>
+            <CardDescription>
+              Last five supplies sent to shelters.
+            </CardDescription>
           </div>
           <Button variant="outline" size="sm" asChild>
-            <Link href="/history">View all</Link>
+            <Link href="/reports">View all</Link>
           </Button>
         </CardHeader>
         <CardContent>
-          {data.recentRuns.length === 0 ? (
+          {data.recentAllocations.length === 0 ? (
             <EmptyState
-              icon={History}
-              title="No runs yet"
-              description="Completed simulations will appear here."
+              icon={Truck}
+              title="Nothing allocated yet"
+              description="Confirmed allocations will appear here."
+              action={
+                <Button asChild size="sm">
+                  <Link href="/allocate">Allocate supplies</Link>
+                </Button>
+              }
             />
           ) : (
-            <RunsTable runs={data.recentRuns} />
+            <AllocationsTable allocations={data.recentAllocations} />
           )}
         </CardContent>
       </Card>
     </>
   );
-}
+};

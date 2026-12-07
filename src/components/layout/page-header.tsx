@@ -1,4 +1,4 @@
-export function PageHeader({
+export const PageHeader = ({
   title,
   description,
   actions,
@@ -6,7 +6,7 @@ export function PageHeader({
   title: string;
   description?: React.ReactNode;
   actions?: React.ReactNode;
-}) {
+}) => {
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0 space-y-1">
@@ -16,4 +16,4 @@ export function PageHeader({
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
   );
-}
+};

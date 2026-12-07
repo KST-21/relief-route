@@ -32,7 +32,7 @@ export interface NetworkRoad {
 }
 
 /** Loads the road network and computes current shortest routes. */
-export async function getRoadNetwork() {
+export const getRoadNetwork = async () => {
   const [nodes, roads, depot, shelters] = await prisma.$transaction([
     prisma.graphNode.findMany({ include: { shelter: true, depot: true }, orderBy: { createdAt: "asc" } }),
     prisma.road.findMany({ orderBy: { createdAt: "asc" } }),
@@ -75,10 +75,10 @@ export async function getRoadNetwork() {
   });
 
   return { nodes: networkNodes, roads: networkRoads, depot, analysis };
-}
+};
 export type RoadNetwork = Awaited<ReturnType<typeof getRoadNetwork>>;
 
-export async function createRoad(input: RoadCreateInput) {
+export const createRoad = async (input: RoadCreateInput) => {
   const values = roadCreateSchema.parse(input);
   const [fromNodeId, toNodeId] = orderedNodePair(values.fromNodeId, values.toNodeId);
   const nodes = await prisma.graphNode.findMany({ where: { id: { in: [fromNodeId, toNodeId] } } });
@@ -94,24 +94,24 @@ export async function createRoad(input: RoadCreateInput) {
   return prisma.road.create({
     data: { fromNodeId, toNodeId, travelTime: values.travelTime, blocked: values.blocked },
   });
-}
+};
 
-export async function updateRoad(id: string, input: RoadUpdateValues) {
+export const updateRoad = async (id: string, input: RoadUpdateValues) => {
   const values = roadUpdateSchema.parse(input);
   if (!(await prisma.road.findUnique({ where: { id } }))) throw notFound("Road");
   return prisma.road.update({ where: { id }, data: values });
-}
+};
 
-export async function deleteRoad(id: string) {
+export const deleteRoad = async (id: string) => {
   if (!(await prisma.road.findUnique({ where: { id } }))) throw notFound("Road");
   return prisma.road.delete({ where: { id } });
-}
+};
 
-export async function updateNodePosition(id: string, position: { x: number; y: number }) {
+export const updateNodePosition = async (id: string, position: { x: number; y: number }) => {
   const values = nodePositionSchema.parse(position);
   if (!(await prisma.graphNode.findUnique({ where: { id } }))) throw notFound("Node");
   return prisma.graphNode.update({
     where: { id },
     data: { positionX: Math.round(values.x), positionY: Math.round(values.y) },
   });
-}
+};

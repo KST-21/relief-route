@@ -57,7 +57,7 @@ interface DataTableProps<TData extends RowData> {
   className?: string;
 }
 
-export function DataTable<TData extends RowData>({
+export const DataTable = <TData extends RowData>({
   columns,
   data,
   searchPlaceholder = "Search…",
@@ -66,7 +66,7 @@ export function DataTable<TData extends RowData>({
   toolbar,
   getRowId,
   className,
-}: DataTableProps<TData>) {
+}: DataTableProps<TData>) => {
   const [globalFilter, setGlobalFilter] = useState("");
   const table = useTable({
     features: dataTableFeatures,
@@ -181,4 +181,4 @@ export function DataTable<TData extends RowData>({
       ) : null}
     </div>
   );
-}
+};

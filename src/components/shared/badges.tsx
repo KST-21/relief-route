@@ -27,7 +27,7 @@ const URGENCY_STYLE: Record<UrgencyLevel, { className: string; icon: LucideIcon 
 };
 
 /** Urgency badge: colour + icon + text (+ priority value), never colour alone. */
-export function UrgencyBadge({ urgency, showPriority = false }: { urgency: UrgencyLevel; showPriority?: boolean }) {
+export const UrgencyBadge = ({ urgency, showPriority = false }: { urgency: UrgencyLevel; showPriority?: boolean }) => {
   const style = URGENCY_STYLE[urgency];
   const Icon = style.icon;
   return (
@@ -37,7 +37,7 @@ export function UrgencyBadge({ urgency, showPriority = false }: { urgency: Urgen
       {showPriority ? <span className="opacity-70">· P{URGENCY_PRIORITY[urgency]}</span> : null}
     </span>
   );
-}
+};
 
 const STATUS_STYLE: Record<SatisfactionStatus, { label: string; className: string; icon: LucideIcon }> = {
   FULL: { label: "Fully satisfied", className: "border-success/30 bg-success/10 text-success", icon: CheckCircle2 },
@@ -54,7 +54,7 @@ const STATUS_STYLE: Record<SatisfactionStatus, { label: string; className: strin
   NO_REQUEST: { label: "No request", className: "border-border bg-muted text-muted-foreground", icon: CircleMinus },
 };
 
-export function StatusBadge({ status }: { status: SatisfactionStatus }) {
+export const StatusBadge = ({ status }: { status: SatisfactionStatus }) => {
   const style = STATUS_STYLE[status];
   const Icon = style.icon;
   return (
@@ -63,9 +63,9 @@ export function StatusBadge({ status }: { status: SatisfactionStatus }) {
       {style.label}
     </span>
   );
-}
+};
 
-export function RoadStatusBadge({ blocked }: { blocked: boolean }) {
+export const RoadStatusBadge = ({ blocked }: { blocked: boolean }) => {
   return blocked ? (
     <span className={cn(base, "border-destructive/30 bg-destructive/10 text-destructive")}>
       <ShieldAlert aria-hidden /> Blocked
@@ -75,9 +75,9 @@ export function RoadStatusBadge({ blocked }: { blocked: boolean }) {
       <CheckCircle2 aria-hidden /> Open
     </span>
   );
-}
+};
 
-export function ReachabilityBadge({ reachable }: { reachable: boolean }) {
+export const ReachabilityBadge = ({ reachable }: { reachable: boolean }) => {
   return reachable ? (
     <span className={cn(base, "border-success/30 bg-success/10 text-success")}>
       <CheckCircle2 aria-hidden /> Reachable
@@ -87,9 +87,9 @@ export function ReachabilityBadge({ reachable }: { reachable: boolean }) {
       <CircleSlash aria-hidden /> Unreachable
     </span>
   );
-}
+};
 
-export function StockBadge({ insufficient }: { insufficient: boolean }) {
+export const StockBadge = ({ insufficient }: { insufficient: boolean }) => {
   return insufficient ? (
     <span className={cn(base, "border-destructive/30 bg-destructive/10 text-destructive")}>
       <AlertTriangle aria-hidden /> Insufficient
@@ -99,4 +99,4 @@ export function StockBadge({ insufficient }: { insufficient: boolean }) {
       <CheckCircle2 aria-hidden /> Sufficient
     </span>
   );
-}
+};

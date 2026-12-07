@@ -31,7 +31,7 @@ const OPTIONS: { mode: RunMode; title: string; description: string; icon: typeof
   },
 ];
 
-export function RunSimulationPanel({ disabledReason }: { disabledReason: string | null }) {
+export const RunSimulationPanel = ({ disabledReason }: { disabledReason: string | null }) => {
   const [mode, setMode] = useState<RunMode>("COMPARISON");
   const { pending, run } = useServerAction();
   const router = useRouter();
@@ -72,7 +72,7 @@ export function RunSimulationPanel({ disabledReason }: { disabledReason: string 
           onClick={() =>
             run(() => runSimulationAction(mode), {
               onSuccess: (data) => {
-                router.push(`/reports/${data.id}`);
+                router.push(`/history/${data.id}`);
               },
               success: "Simulation completed and saved",
             })
@@ -84,4 +84,4 @@ export function RunSimulationPanel({ disabledReason }: { disabledReason: string 
       </div>
     </div>
   );
-}
+};

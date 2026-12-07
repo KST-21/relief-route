@@ -6,7 +6,7 @@ import { deleteResourceAction } from "@/actions/inventory.actions";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Button } from "@/components/ui/button";
 
-export function DeleteResourceButton({
+export const DeleteResourceButton = ({
   resource,
   requestCount,
   redirectTo,
@@ -16,7 +16,7 @@ export function DeleteResourceButton({
   requestCount: number;
   redirectTo?: string;
   compact?: boolean;
-}) {
+}) => {
   const router = useRouter();
   return (
     <ConfirmDialog
@@ -55,4 +55,4 @@ export function DeleteResourceButton({
       onSuccess={() => redirectTo && router.push(redirectTo)}
     />
   );
-}
+};

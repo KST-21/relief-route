@@ -6,7 +6,7 @@ import { deleteShelterAction } from "@/actions/shelter.actions";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Button } from "@/components/ui/button";
 
-export function DeleteShelterButton({
+export const DeleteShelterButton = ({
   shelter,
   redirectTo,
   compact = false,
@@ -14,7 +14,7 @@ export function DeleteShelterButton({
   shelter: { id: string; code: string; name: string };
   redirectTo?: string;
   compact?: boolean;
-}) {
+}) => {
   const router = useRouter();
   return (
     <ConfirmDialog
@@ -24,7 +24,7 @@ export function DeleteShelterButton({
             <Trash2 className="text-destructive" />
           </Button>
         ) : (
-          <Button variant="outline">
+          <Button variant="destructive">
             <Trash2 /> Delete
           </Button>
         )
@@ -45,4 +45,4 @@ export function DeleteShelterButton({
       onSuccess={() => redirectTo && router.push(redirectTo)}
     />
   );
-}
+};

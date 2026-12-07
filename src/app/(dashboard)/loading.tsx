@@ -1,6 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-export default function Loading() {
+const Loading = () => {
   return (
     <div className="space-y-6" aria-busy="true" aria-label="Loading">
       <div className="space-y-2">
@@ -15,4 +15,6 @@ export default function Loading() {
       <Skeleton className="h-72 rounded-xl" />
     </div>
   );
-}
+};
+
+export default Loading;

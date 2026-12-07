@@ -68,7 +68,7 @@ export class UnknownNodeError extends Error {
   }
 }
 
-export function dijkstra(graph: Graph, source: string): DijkstraResult {
+export const dijkstra = (graph: Graph, source: string): DijkstraResult => {
   if (!graph.has(source)) throw new UnknownNodeError(source);
 
   const startedAt = globalThis.performance?.now() ?? Date.now();
@@ -123,10 +123,10 @@ export function dijkstra(graph: Graph, source: string): DijkstraResult {
   metrics.durationMs =
     Math.round(((globalThis.performance?.now() ?? Date.now()) - startedAt) * 1000) / 1000;
   return { source, distances, previous, settledOrder, metrics };
-}
+};
 
 /** Rebuilds the path to `target` from a Dijkstra result. */
-export function reconstructPath(result: DijkstraResult, target: string): RoutePath {
+export const reconstructPath = (result: DijkstraResult, target: string): RoutePath => {
   if (!result.distances.has(target)) throw new UnknownNodeError(target);
 
   const distance = result.distances.get(target) ?? Infinity;
@@ -155,14 +155,14 @@ export function reconstructPath(result: DijkstraResult, target: string): RoutePa
     roadIds,
     hops: roadIds.length,
   };
-}
+};
 
 /** Runs Dijkstra once from `source` and returns a route for each target. */
-export function shortestRoutes(
+export const shortestRoutes = (
   graph: Graph,
   source: string,
   targets: readonly string[],
-): { routes: RoutePath[]; result: DijkstraResult } {
+): { routes: RoutePath[]; result: DijkstraResult } => {
   const result = dijkstra(graph, source);
   return { routes: targets.map((target) => reconstructPath(result, target)), result };
-}
+};

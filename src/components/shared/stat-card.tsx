@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 
-export function StatCard({
+export const StatCard = ({
   label,
   value,
   hint,
@@ -11,7 +11,7 @@ export function StatCard({
   value: React.ReactNode;
   hint?: React.ReactNode;
   icon: LucideIcon;
-}) {
+}) => {
   return (
     <Card className="gap-0 py-0">
       <CardContent className="flex items-start justify-between gap-3 p-4">
@@ -26,4 +26,4 @@ export function StatCard({
       </CardContent>
     </Card>
   );
-}
+};

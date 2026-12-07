@@ -1,15 +1,14 @@
 import type { StoredStrategyResult } from "@/lib/simulation/types";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatMs, formatNumber, formatPercent } from "@/lib/utils/format";
+import { formatNumber, formatPercent } from "@/lib/utils/format";
 import { STRATEGY_LABEL, URGENCY_LABEL, URGENCY_LEVELS } from "@/types/domain";
 
 interface MetricRow {
   label: string;
-  hint?: string;
   value: (result: StoredStrategyResult) => number;
   format: (value: number) => string;
   /** Percentage-point differences for ratios. */
-  kind: "count" | "ratio" | "time";
+  kind: "count" | "ratio";
 }
 
 const coverage = (result: StoredStrategyResult, level: (typeof URGENCY_LEVELS)[number]) => {
@@ -26,14 +25,12 @@ const METRICS: MetricRow[] = [
   { label: "Unserved shelters", value: (r) => r.summary.unserved, format: formatNumber, kind: "count" },
   {
     label: "Resource utilization",
-    hint: "allocated ÷ initial stock",
     value: (r) => r.summary.utilization,
     format: (v) => formatPercent(v, 1),
     kind: "ratio",
   },
   {
     label: "Demand coverage",
-    hint: "allocated ÷ requested",
     value: (r) => r.summary.demandCoverage,
     format: (v) => formatPercent(v, 1),
     kind: "ratio",
@@ -46,21 +43,19 @@ const METRICS: MetricRow[] = [
       kind: "ratio",
     }),
   ),
-  { label: "Measured algorithm time", value: (r) => r.durationMs, format: formatMs, kind: "time" },
 ];
 
-function formatDifference(metric: MetricRow, a: number, b: number) {
+const formatDifference = (metric: MetricRow, a: number, b: number) => {
   if (Number.isNaN(a) || Number.isNaN(b)) return "—";
   const diff = b - a;
-  if (metric.kind === "time") return "n/a";
   if (diff === 0) return "0";
   const sign = diff > 0 ? "+" : "−";
   const magnitude = Math.abs(diff);
   return metric.kind === "ratio" ? `${sign}${(magnitude * 100).toFixed(1)} pp` : `${sign}${formatNumber(magnitude)}`;
-}
+};
 
 /** Side-by-side metrics for two strategies run on identical inputs. */
-export function ComparisonTable({
+export const ComparisonTable = ({
   results,
   labels,
   differenceLabel = "Difference (B − A)",
@@ -69,7 +64,7 @@ export function ComparisonTable({
   /** Column headers; defaults to the strategy names. */
   labels?: string[];
   differenceLabel?: string;
-}) {
+}) => {
   const [first, second] = results;
   const showDifference = results.length === 2;
   return (
@@ -91,7 +86,6 @@ export function ComparisonTable({
             <TableRow key={metric.label}>
               <TableCell>
                 {metric.label}
-                {metric.hint ? <span className="block text-xs text-muted-foreground">{metric.hint}</span> : null}
               </TableCell>
               {results.map((result, index) => (
                 <TableCell key={index} className="text-right tabular-nums">
@@ -109,4 +103,4 @@ export function ComparisonTable({
       </Table>
     </div>
   );
-}
+};

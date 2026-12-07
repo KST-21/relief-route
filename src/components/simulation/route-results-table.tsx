@@ -12,7 +12,7 @@ export interface RouteRow {
   pathLabels: string[];
 }
 
-export function RouteResultsTable({
+export const RouteResultsTable = ({
   routes,
   selectedShelterId,
   onSelect,
@@ -20,7 +20,7 @@ export function RouteResultsTable({
   routes: RouteRow[];
   selectedShelterId?: string | null;
   onSelect?: (shelterId: string) => void;
-}) {
+}) => {
   const reachable = routes.filter((route) => route.reachable);
   const total = reachable.reduce((sum, route) => sum + (route.totalTravelTime ?? 0), 0);
 
@@ -88,4 +88,4 @@ export function RouteResultsTable({
       </Table>
     </div>
   );
-}
+};

@@ -102,8 +102,8 @@ export class HashTable<V> {
  * Builds a hash table from a list, keyed by the given selector.
  * Throws `DuplicateKeyError` if two items share a key.
  */
-export function indexBy<V>(items: Iterable<V>, keyOf: (item: V) => string): HashTable<V> {
+export const indexBy = <V>(items: Iterable<V>, keyOf: (item: V) => string): HashTable<V> => {
   const table = new HashTable<V>();
   for (const item of items) table.insert(keyOf(item), item);
   return table;
-}
+};

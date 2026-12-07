@@ -14,7 +14,7 @@ import { useServerAction } from "@/hooks/use-server-action";
 import { applyServerFieldErrors } from "@/lib/utils/form";
 import { roadCreateSchema, type RoadCreateInput, type RoadCreateValues } from "@/lib/validations/schemas";
 
-export function AddRoadForm({ nodes }: { nodes: { id: string; label: string }[] }) {
+export const AddRoadForm = ({ nodes }: { nodes: { id: string; label: string }[] }) => {
   const { pending, run } = useServerAction();
   const form = useForm<RoadCreateInput, unknown, RoadCreateValues>({
     resolver: zodResolver(roadCreateSchema),
@@ -88,4 +88,4 @@ export function AddRoadForm({ nodes }: { nodes: { id: string; label: string }[] 
       </Button>
     </form>
   );
-}
+};

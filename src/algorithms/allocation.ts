@@ -154,7 +154,7 @@ export class AllocationInputError extends Error {
 /* Public API                                                         */
 /* ------------------------------------------------------------------ */
 
-export function runStrategy(strategy: AllocationStrategy, input: AllocationInput): StrategyResult {
+export const runStrategy = (strategy: AllocationStrategy, input: AllocationInput): StrategyResult => {
   // Independent, immutable working copy of the scenario.
   const snapshot = deepFreeze(structuredClone(input) as AllocationInput);
   validateAllocationInput(snapshot);
@@ -177,23 +177,23 @@ export function runStrategy(strategy: AllocationStrategy, input: AllocationInput
   operations.hashLookups = shelterTable.lookups;
   result.durationMs = roundMs(now() - startedAt);
   return result;
-}
+};
 
 /**
  * Runs both strategies against two independent copies of the same input.
  * Neither run can observe or modify the other's data or the caller's input.
  */
-export function compareStrategies(input: AllocationInput): ComparisonResult {
+export const compareStrategies = (input: AllocationInput): ComparisonResult => {
   const firstSnapshot = structuredClone(input) as AllocationInput;
   const secondSnapshot = structuredClone(input) as AllocationInput;
   return {
     registrationOrder: runStrategy("REGISTRATION_ORDER", firstSnapshot),
     urgencyFirst: runStrategy("URGENCY_FIRST", secondSnapshot),
   };
-}
+};
 
 /** Throws `AllocationInputError` describing the first invalid value found. */
-export function validateAllocationInput(input: AllocationInput): void {
+export const validateAllocationInput = (input: AllocationInput): void => {
   const resourceCodes = new Set<string>();
   for (const resource of input.resources) {
     if (resourceCodes.has(resource.code)) {
@@ -226,17 +226,17 @@ export function validateAllocationInput(input: AllocationInput): void {
       }
     }
   }
-}
+};
 
 /* ------------------------------------------------------------------ */
 /* Processing orders                                                  */
 /* ------------------------------------------------------------------ */
 
 /** Strategy A: FIFO queue in registration order. */
-function registrationOrderSequence(
+const registrationOrderSequence = (
   shelters: readonly ShelterSnapshot[],
   operations: StrategyOperations,
-): string[] {
+): string[] => {
   // The snapshot contract says shelters are already in registration order;
   // this stable sort guarantees it without changing an already-correct order.
   const { sorted, comparisons } = mergeSort(shelters, compareByRegistration);
@@ -251,29 +251,29 @@ function registrationOrderSequence(
   }
   operations.queueOperations = queue.operations;
   return order;
-}
+};
 
 /** Strategy B: stable merge sort by urgency, ties by registration order. */
-function urgencyFirstSequence(
+const urgencyFirstSequence = (
   shelters: readonly ShelterSnapshot[],
   operations: StrategyOperations,
-): string[] {
+): string[] => {
   const { sorted, comparisons } = sortByUrgency(shelters);
   operations.sortComparisons += comparisons;
   return sorted.map((shelter) => shelter.code);
-}
+};
 
 /* ------------------------------------------------------------------ */
 /* Core allocation loop                                               */
 /* ------------------------------------------------------------------ */
 
-function allocateInOrder(
+const allocateInOrder = (
   strategy: AllocationStrategy,
   processingOrder: string[],
   shelterTable: HashTable<ShelterSnapshot>,
   resources: readonly ResourceSnapshot[],
   operations: StrategyOperations,
-): StrategyResult {
+): StrategyResult => {
   // Independent stock counter per resource.
   const remainingStock = new Map<string, number>();
   for (const resource of resources) remainingStock.set(resource.code, resource.available);
@@ -344,20 +344,20 @@ function allocateInOrder(
     operations,
     durationMs: 0,
   };
-}
+};
 
-function satisfactionStatus(lineCount: number, requested: number, allocated: number): SatisfactionStatus {
+const satisfactionStatus = (lineCount: number, requested: number, allocated: number): SatisfactionStatus => {
   if (lineCount === 0) return "NO_REQUEST";
   if (allocated === requested) return "FULL";
   if (allocated === 0) return "UNSERVED";
   return "PARTIAL";
-}
+};
 
-function summariseResource(
+const summariseResource = (
   resource: ResourceSnapshot,
   shelters: ShelterAllocation[],
   remainingStock: number,
-): ResourceAllocationSummary {
+): ResourceAllocationSummary => {
   const lines = shelters.flatMap((shelter) =>
     shelter.lines.filter((line) => line.resourceCode === resource.code),
   );
@@ -380,12 +380,12 @@ function summariseResource(
     utilization: ratio(totalAllocated, resource.available, 0),
     demandCoverage: ratio(totalAllocated, totalRequested, 1),
   };
-}
+};
 
-function summarise(
+const summarise = (
   shelters: ShelterAllocation[],
   resources: ResourceAllocationSummary[],
-): StrategySummary {
+): StrategySummary => {
   const totalRequested = sum(resources.map((resource) => resource.totalRequested));
   const totalAllocated = sum(resources.map((resource) => resource.totalAllocated));
   const totalInitialStock = sum(resources.map((resource) => resource.initialStock));
@@ -418,40 +418,40 @@ function summarise(
     demandCoverage: ratio(totalAllocated, totalRequested, 1),
     coverageByUrgency,
   };
-}
+};
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                            */
 /* ------------------------------------------------------------------ */
 
-function assertInvariant(condition: boolean, message: string): void {
+const assertInvariant = (condition: boolean, message: string): void => {
   if (!condition) throw new Error(`Allocation invariant violated: ${message}`);
-}
+};
 
-function isNonNegativeInteger(value: number): boolean {
+const isNonNegativeInteger = (value: number): boolean => {
   return Number.isInteger(value) && value >= 0;
-}
+};
 
-function sum(values: number[]): number {
+const sum = (values: number[]): number => {
   return values.reduce((total, value) => total + value, 0);
-}
+};
 
-function ratio(numerator: number, denominator: number, whenZero: number): number {
+const ratio = (numerator: number, denominator: number, whenZero: number): number => {
   return denominator === 0 ? whenZero : numerator / denominator;
-}
+};
 
-function now(): number {
+const now = (): number => {
   return globalThis.performance?.now() ?? Date.now();
-}
+};
 
-function roundMs(value: number): number {
+const roundMs = (value: number): number => {
   return Math.round(value * 1000) / 1000;
-}
+};
 
-function deepFreeze<T>(value: T): T {
+const deepFreeze = <T>(value: T): T => {
   if (value && typeof value === "object" && !Object.isFrozen(value)) {
     Object.freeze(value);
     for (const nested of Object.values(value)) deepFreeze(nested);
   }
   return value;
-}
+};

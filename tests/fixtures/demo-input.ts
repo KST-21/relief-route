@@ -8,7 +8,7 @@ import {
 import type { GraphNodeSnapshot, RoadSnapshot, ShelterSnapshot } from "@/types/domain";
 
 /** Builds an in-memory allocation input equivalent to the seeded demo. */
-export function demoAllocationInput(): AllocationInput {
+export const demoAllocationInput = (): AllocationInput => {
   return {
     resources: DEMO_RESOURCES.map((resource) => ({
       id: `res-${resource.code}`,
@@ -31,9 +31,9 @@ export function demoAllocationInput(): AllocationInput {
       }),
     ),
   };
-}
+};
 
-export function demoGraphInput(): { nodes: GraphNodeSnapshot[]; roads: RoadSnapshot[] } {
+export const demoGraphInput = (): { nodes: GraphNodeSnapshot[]; roads: RoadSnapshot[] } => {
   return {
     nodes: [
       { id: DEPOT_KEY, label: "Depot", kind: "DEPOT" },
@@ -51,14 +51,14 @@ export function demoGraphInput(): { nodes: GraphNodeSnapshot[]; roads: RoadSnaps
       blocked: road.blocked,
     })),
   };
-}
+};
 
-export function shelter(
+export const shelter = (
   code: string,
   urgency: ShelterSnapshot["urgency"],
   registrationOrder: number,
   requests: Record<string, number>,
-): ShelterSnapshot {
+): ShelterSnapshot => {
   return {
     id: `sh-${code}`,
     code,
@@ -70,8 +70,8 @@ export function shelter(
     nodeId: code,
     requests,
   };
-}
+};
 
-export function resource(code: string, available: number) {
+export const resource = (code: string, available: number) => {
   return { id: `res-${code}`, code, name: code, unit: "units", available };
-}
+};

@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 /** Server-side pagination controls driven by the `page` search param. */
-export function PaginationLinks({ basePath, page, pageCount, total }: { basePath: string; page: number; pageCount: number; total: number }) {
+export const PaginationLinks = ({ basePath, page, pageCount, total }: { basePath: string; page: number; pageCount: number; total: number }) => {
   if (pageCount <= 1) return null;
   return (
     <nav className="flex items-center justify-between text-sm text-muted-foreground" aria-label="Pagination">
@@ -36,4 +36,4 @@ export function PaginationLinks({ basePath, page, pageCount, total }: { basePath
       </div>
     </nav>
   );
-}
+};

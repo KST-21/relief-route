@@ -8,20 +8,37 @@ import { PaginationLinks } from "@/components/history/pagination-links";
 import { RunsTable } from "@/components/history/runs-table";
 import { Button } from "@/components/ui/button";
 import { listRuns } from "@/services/simulation.service";
+import { Suspense } from "react";
+import Loading from "../loading";
 
 export const metadata: Metadata = { title: "Simulation History" };
 
-export default async function HistoryPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+const HistoryPage = async ({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) => {
+  return (
+    <Suspense fallback={<Loading />}>
+      <HistoryContent searchParams={searchParams} />
+    </Suspense>
+  );
+};
+
+export default HistoryPage;
+
+const HistoryContent = async ({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) => {
   await connection(); // read live data at request time
   const { page } = await searchParams;
   const result = await listRuns({ page: Number(page) || 1, pageSize: 20 });
 
   return (
     <>
-      <PageHeader
-        title="Simulation History"
-        description="Every completed run is stored with an immutable snapshot of its inputs. Editing shelters, inventory or roads later never changes these results."
-      />
+      <PageHeader title="Simulation History" />
       {result.runs.length === 0 ? (
         <EmptyState
           icon={History}
@@ -36,9 +53,14 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
       ) : (
         <>
           <RunsTable runs={result.runs} selectable />
-          <PaginationLinks basePath="/history" page={result.page} pageCount={result.pageCount} total={result.total} />
+          <PaginationLinks
+            basePath="/history"
+            page={result.page}
+            pageCount={result.pageCount}
+            total={result.total}
+          />
         </>
       )}
     </>
   );
-}
+};

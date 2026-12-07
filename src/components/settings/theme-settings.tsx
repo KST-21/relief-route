@@ -14,7 +14,7 @@ const OPTIONS = [
 
 const subscribe = () => () => {};
 
-export function ThemeSettings() {
+export const ThemeSettings = () => {
   const { theme, setTheme } = useTheme();
   // The stored theme is only known on the client.
   const mounted = useSyncExternalStore(subscribe, () => true, () => false);
@@ -39,4 +39,4 @@ export function ThemeSettings() {
       ))}
     </RadioGroup>
   );
-}
+};

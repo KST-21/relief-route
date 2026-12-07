@@ -4,7 +4,8 @@
  * Shared by `prisma/seed.ts` and the "Reset demo data" action so both
  * produce exactly the same, reproducible state.
  *
- * Simulation history is preserved unless `clearHistory` is true.
+ * Simulation history and allocation records are preserved unless
+ * `clearHistory` is true.
  */
 import type { PrismaClient } from "@/generated/prisma/client";
 import {
@@ -24,10 +25,11 @@ export interface LoadDemoOptions {
   clearHistory?: boolean;
 }
 
-export async function loadDemoScenario(tx: Tx, options: LoadDemoOptions = {}): Promise<void> {
+export const loadDemoScenario = async (tx: Tx, options: LoadDemoOptions = {}): Promise<void> => {
   if (options.clearHistory) {
-    // Result rows cascade from SimulationRun.
+    // Result rows cascade from SimulationRun, items from Allocation.
     await tx.simulationRun.deleteMany();
+    await tx.allocation.deleteMany();
   }
 
   // Clear live scenario data. Roads, shelters and requests cascade from
@@ -113,4 +115,4 @@ export async function loadDemoScenario(tx: Tx, options: LoadDemoOptions = {}): P
       data: { fromNodeId, toNodeId, travelTime: road.travelTime, blocked: road.blocked },
     });
   }
-}
+};

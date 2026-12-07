@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     "Educational DSA simulation of emergency supply allocation and delivery routing using fictional data.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+const RootLayout = ({ children }: LayoutProps<"/">) => {
   return (
     <html
       lang="en"
@@ -34,4 +34,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </body>
     </html>
   );
-}
+};
+
+export default RootLayout;

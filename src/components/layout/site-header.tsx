@@ -16,11 +16,11 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { SEGMENT_LABELS } from "@/lib/constants/navigation";
 
-function ActiveBreadcrumb() {
+const ActiveBreadcrumb = () => {
   return <HeaderBreadcrumb pathname={usePathname()} />;
-}
+};
 
-function HeaderBreadcrumb({ pathname }: { pathname: string }) {
+const HeaderBreadcrumb = ({ pathname }: { pathname: string }) => {
   const segments = pathname.split("/").filter(Boolean);
   const crumbs = segments.map((segment, index) => ({
     href: `/${segments.slice(0, index + 1).join("/")}`,
@@ -52,9 +52,9 @@ function HeaderBreadcrumb({ pathname }: { pathname: string }) {
       </BreadcrumbList>
     </Breadcrumb>
   );
-}
+};
 
-export function SiteHeader() {
+export const SiteHeader = () => {
   return (
     <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/90 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/70">
       <SidebarTrigger className="-ml-1" />
@@ -65,4 +65,4 @@ export function SiteHeader() {
       <ThemeToggle />
     </header>
   );
-}
+};

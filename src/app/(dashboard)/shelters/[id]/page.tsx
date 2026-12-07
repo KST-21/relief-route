@@ -13,7 +13,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AppError } from "@/lib/errors";
-import { formatDateTime, formatMinutes, formatNumber } from "@/lib/utils/format";
+import { formatMinutes, formatNumber } from "@/lib/utils/format";
+import { DateTime } from "@/components/shared/date-time";
 import { STRATEGY_LABEL, URGENCY_PRIORITY, RUN_MODE_LABEL } from "@/types/domain";
 import { listResources } from "@/services/inventory.service";
 import { getRoadNetwork } from "@/services/route.service";
@@ -22,19 +23,31 @@ import {
   getShelterAllocationHistory,
   getShelterLatestUnmetDemand,
 } from "@/services/shelter.service";
+import { Suspense } from "react";
+import Loading from "../../loading";
 
 export const metadata: Metadata = { title: "Shelter details" };
 
-async function loadShelter(id: string) {
+const loadShelter = async (id: string) => {
   try {
     return await getShelter(id);
   } catch (error) {
     if (error instanceof AppError && error.code === "NOT_FOUND") notFound();
     throw error;
   }
-}
+};
 
-export default async function ShelterDetailPage({ params }: { params: Promise<{ id: string }> }) {
+const ShelterDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
+  return (
+    <Suspense fallback={<Loading />}>
+      <ShelterDetailPageContent params={params} />
+    </Suspense>
+  );
+};
+
+export default ShelterDetailPage;
+
+const ShelterDetailPageContent = async ({ params }: { params: Promise<{ id: string }> }) => {
   await connection(); // read live data at request time
   const { id } = await params;
   const shelter = await loadShelter(id);
@@ -51,7 +64,11 @@ export default async function ShelterDetailPage({ params }: { params: Promise<{ 
     <>
       <PageHeader
         title={`${shelter.code} · ${shelter.name}`}
-        description={`Registration #${shelter.registrationOrder} · registered ${formatDateTime(shelter.registeredAt)}`}
+        description={
+          <>
+            Registration #{shelter.registrationOrder} · registered <DateTime value={shelter.registeredAt} />
+          </>
+        }
         actions={
           <>
             <ShelterFormDialog
@@ -185,10 +202,10 @@ export default async function ShelterDetailPage({ params }: { params: Promise<{ 
                   {history.map((line) => (
                     <TableRow key={line.id}>
                       <TableCell>
-                        <Link href={`/reports/${line.run.id}`} className="text-primary hover:underline">
+                        <Link href={`/history/${line.run.id}`} className="text-primary hover:underline">
                           #{line.run.runNumber}
                         </Link>
-                        <span className="block text-xs text-muted-foreground">{formatDateTime(line.run.executedAt)}</span>
+                        <span className="block text-xs text-muted-foreground"><DateTime value={line.run.executedAt} /></span>
                       </TableCell>
                       <TableCell>{STRATEGY_LABEL[line.strategy]}</TableCell>
                       <TableCell>{line.resourceName}</TableCell>
@@ -208,4 +225,4 @@ export default async function ShelterDetailPage({ params }: { params: Promise<{ 
       </Card>
     </>
   );
-}
+};

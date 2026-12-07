@@ -3,14 +3,12 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Info, Truck } from "lucide-react";
+import { Truck } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -20,12 +18,12 @@ import {
 } from "@/components/ui/sidebar";
 import { NAV_ITEMS } from "@/lib/constants/navigation";
 
-function ActiveNavMenu() {
+const ActiveNavMenu = () => {
   return <NavMenu pathname={usePathname()} />;
-}
+};
 
 /** Navigation items; `pathname` is null while the URL is not yet known. */
-function NavMenu({ pathname }: { pathname: string | null }) {
+const NavMenu = ({ pathname }: { pathname: string | null }) => {
   const { setOpenMobile, isMobile } = useSidebar();
   return (
     <SidebarMenu>
@@ -48,9 +46,9 @@ function NavMenu({ pathname }: { pathname: string | null }) {
       })}
     </SidebarMenu>
   );
-}
+};
 
-export function AppSidebar() {
+export const AppSidebar = () => {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
@@ -73,7 +71,6 @@ export function AppSidebar() {
 
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Operations</SidebarGroupLabel>
           <SidebarGroupContent>
             <Suspense fallback={<NavMenu pathname={null} />}>
               <ActiveNavMenu />
@@ -82,15 +79,7 @@ export function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter className="group-data-[collapsible=icon]:hidden">
-        <div className="flex gap-2 rounded-lg border bg-muted/50 p-3 text-xs text-muted-foreground">
-          <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-          <p>
-            Educational DSA simulation with fictional data. Not a real emergency response or triage system.
-          </p>
-        </div>
-      </SidebarFooter>
       <SidebarRail />
     </Sidebar>
   );
-}
+};

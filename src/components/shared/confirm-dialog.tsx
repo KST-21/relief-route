@@ -17,7 +17,7 @@ import { useServerAction } from "@/hooks/use-server-action";
 import type { ActionResult } from "@/lib/errors";
 
 /** Confirmation dialog for destructive operations. */
-export function ConfirmDialog<T>({
+export const ConfirmDialog = <T,>({
   trigger,
   title,
   description,
@@ -33,7 +33,7 @@ export function ConfirmDialog<T>({
   action: () => Promise<ActionResult<T>>;
   successMessage: string;
   onSuccess?: (data: T) => void;
-}) {
+}) => {
   const [open, setOpen] = useState(false);
   const { pending, run } = useServerAction();
 
@@ -69,4 +69,4 @@ export function ConfirmDialog<T>({
       </AlertDialogContent>
     </AlertDialog>
   );
-}
+};

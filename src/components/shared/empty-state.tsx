@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export function EmptyState({
+export const EmptyState = ({
   icon: Icon,
   title,
   description,
@@ -13,7 +13,7 @@ export function EmptyState({
   description?: string;
   action?: React.ReactNode;
   className?: string;
-}) {
+}) => {
   return (
     <div
       className={cn(
@@ -31,4 +31,4 @@ export function EmptyState({
       {action}
     </div>
   );
-}
+};

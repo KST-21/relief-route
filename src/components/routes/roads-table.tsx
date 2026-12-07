@@ -12,7 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useServerAction } from "@/hooks/use-server-action";
 import type { NetworkRoad } from "@/services/route.service";
 
-function RoadRow({ road, onPath }: { road: NetworkRoad; onPath: boolean }) {
+const RoadRow = ({ road, onPath }: { road: NetworkRoad; onPath: boolean }) => {
   const [travelTime, setTravelTime] = useState(String(road.travelTime));
   const [error, setError] = useState<string | null>(null);
   const timeAction = useServerAction();
@@ -99,9 +99,9 @@ function RoadRow({ road, onPath }: { road: NetworkRoad; onPath: boolean }) {
       </TableCell>
     </TableRow>
   );
-}
+};
 
-export function RoadsTable({ roads, highlightedRoadIds }: { roads: NetworkRoad[]; highlightedRoadIds: Set<string> }) {
+export const RoadsTable = ({ roads, highlightedRoadIds }: { roads: NetworkRoad[]; highlightedRoadIds: Set<string> }) => {
   if (roads.length === 0) {
     return <p className="text-sm text-muted-foreground">No roads yet. Add one above to connect the depot and shelters.</p>;
   }
@@ -127,4 +127,4 @@ export function RoadsTable({ roads, highlightedRoadIds }: { roads: NetworkRoad[]
       </Table>
     </div>
   );
-}
+};

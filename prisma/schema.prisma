@@ -7,6 +7,9 @@
 // Historical simulation data (immutable once written):
 //   SimulationRun · AllocationResult · RouteResult
 //
+// Committed allocations (real distributions of stock):
+//   Allocation · AllocationItem
+//
 // History tables deliberately do NOT hold foreign keys to live shelters or
 // resources. Each run stores a full JSON snapshot of its inputs, plus
 // denormalized result rows (codes and names copied at run time), so editing
@@ -241,4 +244,46 @@ model RouteResult {
 
   @@unique([runId, shelterId])
   @@index([shelterId])
+}
+
+/// Supplies actually committed to shelters. Committing one lowers depot
+/// stock (logged as InventoryAdjustment rows) and the shelters' outstanding
+/// requests in the same transaction. Like simulation history, items copy
+/// codes and names so later edits or deletions never change the record.
+model Allocation {
+  id               String           @id @default(cuid())
+  allocationNumber Int              @unique @default(autoincrement())
+  /// Strategy used to draft the plan; null when it was entered manually.
+  strategy         Strategy?
+  note             String?
+  allocatedAt      DateTime         @default(now())
+  totalQuantity    Int
+  shelterCount     Int
+  items            AllocationItem[]
+
+  @@index([allocatedAt])
+}
+
+/// One (shelter, resource) line of a committed allocation.
+model AllocationItem {
+  id              String       @id @default(cuid())
+  allocationId    String
+  allocation      Allocation   @relation(fields: [allocationId], references: [id], onDelete: Cascade)
+  /// Live shelter id at allocation time (not a foreign key).
+  shelterId       String
+  shelterCode     String
+  shelterName     String
+  urgency         UrgencyLevel
+  /// Live resource id at allocation time (not a foreign key).
+  resourceId      String
+  resourceCode    String
+  resourceName    String
+  unit            String
+  /// Outstanding request for this resource just before the allocation.
+  requestedBefore Int
+  quantity        Int
+
+  @@index([allocationId])
+  @@index([shelterId])
+  @@index([resourceId])
 }

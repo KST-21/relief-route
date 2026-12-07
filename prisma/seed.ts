@@ -9,7 +9,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { loadDemoScenario } from "../src/lib/db/demo-data";
 
-async function main() {
+const main = async () => {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error("DATABASE_URL is not set");
 
@@ -29,7 +29,7 @@ async function main() {
   } finally {
     await prisma.$disconnect();
   }
-}
+};
 
 main().catch((error) => {
   console.error(error);

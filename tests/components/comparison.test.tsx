@@ -2,8 +2,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { compareStrategies } from "@/algorithms/allocation";
-import { ComparisonTable } from "@/components/reports/comparison-table";
-import { TradeOffs } from "@/components/reports/trade-offs";
+import { ComparisonTable } from "@/components/simulation/comparison-table";
 import { ProcessingOrder } from "@/components/simulation/processing-order";
 import { demoAllocationInput } from "../fixtures/demo-input";
 
@@ -29,16 +28,6 @@ describe("ComparisonTable", () => {
   it("omits the difference column for a single strategy", () => {
     render(<ComparisonTable results={[urgencyFirst]} />);
     expect(screen.queryByText(/Difference/)).not.toBeInTheDocument();
-  });
-});
-
-describe("TradeOffs", () => {
-  it("derives observations from the run data", () => {
-    render(<TradeOffs registration={registrationOrder} urgency={urgencyFirst} />);
-    expect(screen.getByText(/Both strategies allocated the same total \(300 units\)/)).toBeInTheDocument();
-    expect(
-      screen.getByText("Critical shelters received 100.0% of their demand under Urgency First and 70.6% under Registration Order."),
-    ).toBeInTheDocument();
   });
 });
 

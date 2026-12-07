@@ -4,7 +4,7 @@ import { AlertTriangle, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
-export default function DashboardError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+const DashboardError = ({ reset }: { error: Error & { digest?: string }; reset: () => void }) => {
   return (
     <Card className="mx-auto mt-10 w-full max-w-lg">
       <CardContent className="flex flex-col items-center gap-4 py-10 text-center">
@@ -23,4 +23,6 @@ export default function DashboardError({ reset }: { error: Error & { digest?: st
       </CardContent>
     </Card>
   );
-}
+};
+
+export default DashboardError;

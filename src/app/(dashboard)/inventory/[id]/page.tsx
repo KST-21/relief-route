@@ -14,23 +14,36 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AppError } from "@/lib/errors";
-import { formatDateTime, formatNumber } from "@/lib/utils/format";
+import { formatNumber } from "@/lib/utils/format";
+import { DateTime } from "@/components/shared/date-time";
 import { STRATEGY_LABEL } from "@/types/domain";
 import { Boxes, ClipboardList, PackageX } from "lucide-react";
 import { getResource, getResourceAllocationHistory } from "@/services/inventory.service";
+import { Suspense } from "react";
+import Loading from "../../loading";
 
 export const metadata: Metadata = { title: "Resource details" };
 
-async function loadResource(id: string) {
+const loadResource = async (id: string) => {
   try {
     return await getResource(id);
   } catch (error) {
     if (error instanceof AppError && error.code === "NOT_FOUND") notFound();
     throw error;
   }
-}
+};
 
-export default async function ResourceDetailPage({ params }: { params: Promise<{ id: string }> }) {
+const ResourceDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
+  return (
+    <Suspense fallback={<Loading />}>
+      <ResourceDetailPageContent params={params} />
+    </Suspense>
+  );
+};
+
+export default ResourceDetailPage;
+
+const ResourceDetailPageContent = async ({ params }: { params: Promise<{ id: string }> }) => {
   await connection(); // read live data at request time
   const { id } = await params;
   const resource = await loadResource(id);
@@ -142,7 +155,7 @@ export default async function ResourceDetailPage({ params }: { params: Promise<{
                 <TableBody>
                   {resource.adjustments.map((adjustment) => (
                     <TableRow key={adjustment.id}>
-                      <TableCell className="text-xs text-muted-foreground">{formatDateTime(adjustment.createdAt)}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground"><DateTime value={adjustment.createdAt} /></TableCell>
                       <TableCell
                         className={`text-right tabular-nums ${adjustment.delta < 0 ? "text-destructive" : "text-success"}`}
                       >
@@ -186,7 +199,7 @@ export default async function ResourceDetailPage({ params }: { params: Promise<{
                   {history.map((line) => (
                     <TableRow key={line.id}>
                       <TableCell>
-                        <Link href={`/reports/${line.run.id}`} className="text-primary hover:underline">
+                        <Link href={`/history/${line.run.id}`} className="text-primary hover:underline">
                           #{line.run.runNumber}
                         </Link>
                       </TableCell>
@@ -208,4 +221,4 @@ export default async function ResourceDetailPage({ params }: { params: Promise<{
       </Card>
     </>
   );
-}
+};

@@ -3,9 +3,11 @@ import { prisma } from "@/lib/db/client";
 import { AppError, notFound } from "@/lib/errors";
 import {
   resourceCreateSchema,
+  resourceImportSchema,
   resourceUpdateSchema,
   stockAdjustmentSchema,
   type ResourceCreateInput,
+  type ResourceImportInput,
   type ResourceUpdateInput,
   type StockAdjustmentInput,
 } from "@/lib/validations/schemas";
@@ -26,8 +28,9 @@ export interface ResourceWithDemand {
 }
 
 /** Lists resources with total requested demand and shortfall. */
-export async function listResources(): Promise<ResourceWithDemand[]> {
-  const [resources, demand] = await prisma.$transaction([
+export const listResources = async (): Promise<ResourceWithDemand[]> => {
+  // Independent reads: no transaction, so they don't pin a pooled connection.
+  const [resources, demand] = await Promise.all([
     prisma.resource.findMany({ orderBy: [{ createdAt: "asc" }, { code: "asc" }] }),
     prisma.shelterRequest.groupBy({
       by: ["resourceId"],
@@ -56,9 +59,9 @@ export async function listResources(): Promise<ResourceWithDemand[]> {
       insufficient: shortfall > 0,
     };
   });
-}
+};
 
-export async function getResource(id: string) {
+export const getResource = async (id: string) => {
   const resource = await prisma.resource.findUnique({
     where: { id },
     include: {
@@ -68,9 +71,9 @@ export async function getResource(id: string) {
   });
   if (!resource) throw notFound("Resource");
   return resource;
-}
+};
 
-export async function createResource(input: ResourceCreateInput) {
+export const createResource = async (input: ResourceCreateInput) => {
   const values = resourceCreateSchema.parse(input);
   if (await prisma.resource.findUnique({ where: { code: values.code } })) {
     throw new AppError("CONFLICT", `Resource ID "${values.code}" already exists.`, {
@@ -100,17 +103,17 @@ export async function createResource(input: ResourceCreateInput) {
     }
     return resource;
   });
-}
+};
 
 /** Updates descriptive fields. Stock changes go through `adjustStock`. */
-export async function updateResource(id: string, input: ResourceUpdateInput) {
+export const updateResource = async (id: string, input: ResourceUpdateInput) => {
   const values = resourceUpdateSchema.parse(input);
   if (!(await prisma.resource.findUnique({ where: { id } }))) throw notFound("Resource");
   return prisma.resource.update({
     where: { id },
     data: { name: values.name, unit: values.unit, description: values.description ?? null },
   });
-}
+};
 
 /**
  * Adjusts available stock and records the change.
@@ -119,7 +122,7 @@ export async function updateResource(id: string, input: ResourceUpdateInput) {
  * (optimistic concurrency), so two concurrent adjustments cannot push
  * inventory below zero.
  */
-export async function adjustStock(id: string, input: StockAdjustmentInput) {
+export const adjustStock = async (id: string, input: StockAdjustmentInput) => {
   const values = stockAdjustmentSchema.parse(input);
   return prisma.$transaction(async (tx) => {
     const resource = await tx.resource.findUnique({ where: { id } });
@@ -154,22 +157,95 @@ export async function adjustStock(id: string, input: StockAdjustmentInput) {
     });
     return { ...resource, availableQuantity: after };
   });
-}
+};
+
+/**
+ * Applies a CSV import in one transaction: new codes create resources,
+ * existing codes update them. Blank fields keep current values. In "SET"
+ * mode the quantity replaces stock; in "ADD" mode it is added to it.
+ * Every stock change is logged as an inventory adjustment.
+ */
+export const importResources = async (input: ResourceImportInput) => {
+  const { mode, rows } = resourceImportSchema.parse(input);
+  return prisma.$transaction(
+    async (tx) => {
+      const existing = await tx.resource.findMany({ where: { code: { in: rows.map((row) => row.code) } } });
+      const byCode = new Map(existing.map((resource) => [resource.code, resource]));
+      const counts = { created: 0, updated: 0, unchanged: 0 };
+
+      for (const row of rows) {
+        const current = byCode.get(row.code);
+        if (!current) {
+          if (!row.name || !row.unit) {
+            throw new AppError("VALIDATION", `New resource ${row.code} needs a name and a unit.`);
+          }
+          const quantity = row.quantity ?? 0;
+          const resource = await tx.resource.create({
+            data: {
+              code: row.code,
+              name: row.name,
+              unit: row.unit,
+              description: row.description ?? null,
+              availableQuantity: quantity,
+            },
+          });
+          if (quantity > 0) {
+            await tx.inventoryAdjustment.create({
+              data: { resourceId: resource.id, delta: quantity, quantityBefore: 0, quantityAfter: quantity, reason: "CSV import" },
+            });
+          }
+          counts.created++;
+          continue;
+        }
+
+        const before = current.availableQuantity;
+        const after = row.quantity === undefined ? before : mode === "ADD" ? before + row.quantity : row.quantity;
+        const details = {
+          name: row.name ?? current.name,
+          unit: row.unit ?? current.unit,
+          description: row.description ?? current.description,
+        };
+        const detailsChanged =
+          details.name !== current.name || details.unit !== current.unit || details.description !== current.description;
+        if (!detailsChanged && after === before) {
+          counts.unchanged++;
+          continue;
+        }
+
+        const updated = await tx.resource.updateMany({
+          where: { id: current.id, availableQuantity: before },
+          data: { ...details, availableQuantity: after },
+        });
+        if (updated.count !== 1) {
+          throw new AppError("CONFLICT", `Stock of ${row.code} changed during the import. Please try again.`);
+        }
+        if (after !== before) {
+          await tx.inventoryAdjustment.create({
+            data: { resourceId: current.id, delta: after - before, quantityBefore: before, quantityAfter: after, reason: "CSV import" },
+          });
+        }
+        counts.updated++;
+      }
+      return counts;
+    },
+    { maxWait: 10_000, timeout: 60_000 },
+  );
+};
 
 /** Deletes a resource and its shelter requests. History is unaffected. */
-export async function deleteResource(id: string) {
+export const deleteResource = async (id: string) => {
   const resource = await prisma.resource.findUnique({ where: { id } });
   if (!resource) throw notFound("Resource");
   await prisma.resource.delete({ where: { id } });
   return resource;
-}
+};
 
 /** Allocation lines for this resource across simulation runs. */
-export async function getResourceAllocationHistory(resourceId: string, take = 50) {
+export const getResourceAllocationHistory = async (resourceId: string, take = 50) => {
   return prisma.allocationResult.findMany({
     where: { resourceId },
     orderBy: [{ run: { executedAt: "desc" } }, { strategy: "asc" }, { processingPosition: "asc" }],
     take,
     include: { run: { select: { id: true, runNumber: true, executedAt: true, mode: true } } },
   });
-}
+};

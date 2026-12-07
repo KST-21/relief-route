@@ -6,7 +6,7 @@ import { deleteRunAction } from "@/actions/simulation.actions";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Button } from "@/components/ui/button";
 
-export function DeleteRunButton({ run, redirectTo, compact = false }: { run: { id: string; runNumber: number }; redirectTo?: string; compact?: boolean }) {
+export const DeleteRunButton = ({ run, redirectTo, compact = false }: { run: { id: string; runNumber: number }; redirectTo?: string; compact?: boolean }) => {
   const router = useRouter();
   return (
     <ConfirmDialog
@@ -29,4 +29,4 @@ export function DeleteRunButton({ run, redirectTo, compact = false }: { run: { i
       onSuccess={() => redirectTo && router.push(redirectTo)}
     />
   );
-}
+};

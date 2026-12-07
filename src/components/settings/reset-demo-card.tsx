@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 
-export function ResetDemoCard({ runCount }: { runCount: number }) {
+export const ResetDemoCard = ({ runCount }: { runCount: number }) => {
   const [clearHistory, setClearHistory] = useState(false);
 
   return (
@@ -24,7 +24,7 @@ export function ResetDemoCard({ runCount }: { runCount: number }) {
           className="mt-0.5"
         />
         <span>
-          Also delete all simulation history ({runCount} run{runCount === 1 ? "" : "s"})
+          Also delete all simulation history ({runCount} run{runCount === 1 ? "" : "s"}) and allocation reports
           <span className="block text-xs text-muted-foreground">Off by default. History is kept unless you tick this.</span>
         </span>
       </Label>
@@ -40,9 +40,9 @@ export function ResetDemoCard({ runCount }: { runCount: number }) {
             <p>All current shelters, requests, resources, stock adjustments and roads will be replaced.</p>
             <p>
               {clearHistory ? (
-                <strong className="text-destructive">All {runCount} simulation runs will also be permanently deleted.</strong>
+                <strong className="text-destructive">All {runCount} simulation runs and every allocation report will also be permanently deleted.</strong>
               ) : (
-                "Simulation history will be kept."
+                "Simulation history and allocation reports will be kept."
               )}
             </p>
           </>
@@ -54,4 +54,4 @@ export function ResetDemoCard({ runCount }: { runCount: number }) {
       />
     </div>
   );
-}
+};

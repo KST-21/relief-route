@@ -31,7 +31,7 @@ export interface SortResult<T> {
 }
 
 /** Stable merge sort. Does not mutate the input array. */
-export function mergeSort<T>(items: readonly T[], compare: Comparator<T>): SortResult<T> {
+export const mergeSort = <T>(items: readonly T[], compare: Comparator<T>): SortResult<T> => {
   let comparisons = 0;
   const counted: Comparator<T> = (a, b) => {
     comparisons++;
@@ -47,9 +47,9 @@ export function mergeSort<T>(items: readonly T[], compare: Comparator<T>): SortR
   };
 
   return { sorted: sortRange([...items]), comparisons };
-}
+};
 
-function merge<T>(left: T[], right: T[], compare: Comparator<T>): T[] {
+const merge = <T>(left: T[], right: T[], compare: Comparator<T>): T[] => {
   const merged: T[] = [];
   let i = 0;
   let j = 0;
@@ -61,7 +61,7 @@ function merge<T>(left: T[], right: T[], compare: Comparator<T>): T[] {
   while (i < left.length) merged.push(left[i++]);
   while (j < right.length) merged.push(right[j++]);
   return merged;
-}
+};
 
 export interface Prioritisable {
   urgency: UrgencyLevel;
@@ -73,17 +73,17 @@ export interface Prioritisable {
  * 1. Higher urgency priority first (Critical=4 … Low=1).
  * 2. Earlier registration first.
  */
-export function compareByUrgency(a: Prioritisable, b: Prioritisable): number {
+export const compareByUrgency = (a: Prioritisable, b: Prioritisable): number => {
   const byPriority = URGENCY_PRIORITY[b.urgency] - URGENCY_PRIORITY[a.urgency];
   if (byPriority !== 0) return byPriority;
   return a.registrationOrder - b.registrationOrder;
-}
+};
 
 /** Ascending registration order. */
-export function compareByRegistration(a: Prioritisable, b: Prioritisable): number {
+export const compareByRegistration = (a: Prioritisable, b: Prioritisable): number => {
   return a.registrationOrder - b.registrationOrder;
-}
+};
 
-export function sortByUrgency<T extends Prioritisable>(items: readonly T[]): SortResult<T> {
+export const sortByUrgency = <T extends Prioritisable>(items: readonly T[]): SortResult<T> => {
   return mergeSort(items, compareByUrgency);
-}
+};

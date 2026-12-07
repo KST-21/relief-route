@@ -4,7 +4,7 @@
  * same rules are enforced on both sides.
  */
 import { z } from "zod";
-import { RUN_MODES, URGENCY_LEVELS } from "@/types/domain";
+import { RUN_MODES, STRATEGIES, URGENCY_LEVELS } from "@/types/domain";
 
 const MAX_QUANTITY = 1_000_000;
 
@@ -158,3 +158,52 @@ export const runSimulationSchema = z.object({
 });
 
 export const idSchema = z.string().min(1).max(64);
+
+/* --------------------------- Allocation --------------------------- */
+
+export const commitAllocationSchema = z.object({
+  strategy: z.enum(STRATEGIES).nullable(),
+  note: optionalText(300),
+  items: z
+    .array(
+      z.object({
+        shelterId: idSchema,
+        resourceId: idSchema,
+        quantity: quantity("Quantity").positive("Quantity must be greater than zero"),
+      }),
+    )
+    .min(1, "Allocate at least one unit before confirming")
+    .max(10_000, "Too many allocation lines")
+    .refine(
+      (items) => new Set(items.map((item) => `${item.shelterId}:${item.resourceId}`)).size === items.length,
+      "Each shelter and resource pair can only appear once",
+    ),
+});
+export type CommitAllocationInput = z.input<typeof commitAllocationSchema>;
+
+/* ---------------------------- CSV import --------------------------- */
+
+export const RESOURCE_IMPORT_MODES = ["SET", "ADD"] as const;
+export type ResourceImportMode = (typeof RESOURCE_IMPORT_MODES)[number];
+
+/** Blank name, unit or description keeps the current value for existing resources. */
+export const resourceImportRowSchema = z.object({
+  code: resourceCodeSchema,
+  name: optionalText(80),
+  unit: optionalText(30),
+  description: optionalText(300),
+  quantity: quantity("Quantity").optional(),
+});
+export type ResourceImportRow = z.input<typeof resourceImportRowSchema>;
+
+export const resourceImportSchema = z.object({
+  mode: z.enum(RESOURCE_IMPORT_MODES),
+  rows: z
+    .array(resourceImportRowSchema)
+    .min(1, "The file has no rows to import")
+    .max(1_000, "Import at most 1,000 rows at a time")
+    .refine((rows) => new Set(rows.map((row) => row.code.trim().toUpperCase())).size === rows.length, {
+      message: "Each resource ID can only appear once in the file",
+    }),
+});
+export type ResourceImportInput = z.input<typeof resourceImportSchema>;

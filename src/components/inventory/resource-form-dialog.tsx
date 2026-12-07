@@ -35,7 +35,7 @@ interface ExistingResource {
   availableQuantity: number;
 }
 
-export function ResourceFormDialog({ resource, trigger }: { resource?: ExistingResource; trigger: React.ReactNode }) {
+export const ResourceFormDialog = ({ resource, trigger }: { resource?: ExistingResource; trigger: React.ReactNode }) => {
   const [open, setOpen] = useState(false);
   const isEdit = Boolean(resource);
   const { pending, run } = useServerAction();
@@ -155,4 +155,4 @@ export function ResourceFormDialog({ resource, trigger }: { resource?: ExistingR
       </DialogContent>
     </Dialog>
   );
-}
+};

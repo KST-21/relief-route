@@ -28,7 +28,7 @@ export type ActionResult<T = void> =
 export const GENERIC_ERROR = "Something went wrong. Please try again.";
 
 /** Converts any thrown value into a user-safe error payload. */
-export function toSafeError(error: unknown): { error: string; fieldErrors?: Record<string, string>; status: number } {
+export const toSafeError = (error: unknown): { error: string; fieldErrors?: Record<string, string>; status: number } => {
   if (error instanceof AppError) {
     const status = { NOT_FOUND: 404, CONFLICT: 409, VALIDATION: 400, INVALID_STATE: 422 }[error.code];
     return { error: error.message, fieldErrors: error.fieldErrors, status };
@@ -48,10 +48,10 @@ export function toSafeError(error: unknown): { error: string; fieldErrors?: Reco
   }
   console.error("[ReliefRoute] Unexpected error:", error);
   return { error: GENERIC_ERROR, status: 500 };
-}
+};
 
 /** Wraps a server action body, returning a serialisable ActionResult. */
-export async function runAction<T>(body: () => Promise<T>, message?: string): Promise<ActionResult<T>> {
+export const runAction = async <T>(body: () => Promise<T>, message?: string): Promise<ActionResult<T>> => {
   try {
     const data = await body();
     return { ok: true, data, message };
@@ -59,4 +59,4 @@ export async function runAction<T>(body: () => Promise<T>, message?: string): Pr
     const { error: safeMessage, fieldErrors } = toSafeError(error);
     return { ok: false, error: safeMessage, fieldErrors };
   }
-}
+};
