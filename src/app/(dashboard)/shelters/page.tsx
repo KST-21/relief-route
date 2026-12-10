@@ -7,6 +7,7 @@ import { ShelterFormDialog } from "@/components/shelters/shelter-form-dialog";
 import { SheltersTable, type ShelterRow } from "@/components/shelters/shelters-table";
 import { Button } from "@/components/ui/button";
 import { listShelters } from "@/services/shelter.service";
+import { requirePageDepot } from "@/lib/auth/access";
 import { Suspense } from "react";
 import Loading from "../loading";
 
@@ -24,7 +25,8 @@ export default SheltersPage;
 
 const SheltersPageContent = async () => {
   await connection(); // read live data at request time
-  const shelters = await listShelters();
+  const { depot } = await requirePageDepot({ officerOnly: true });
+  const shelters = await listShelters(depot.id);
   const rows: ShelterRow[] = shelters.map((shelter) => ({
     id: shelter.id,
     code: shelter.code,

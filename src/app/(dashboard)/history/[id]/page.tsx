@@ -28,14 +28,15 @@ import { AppError } from "@/lib/errors";
 import { formatMinutes, formatNumber } from "@/lib/utils/format";
 import { RUN_MODE_LABEL, STRATEGY_LABEL } from "@/types/domain";
 import { getRunReport } from "@/services/simulation.service";
+import { requirePageDepot } from "@/lib/auth/access";
 import { Suspense } from "react";
 import Loading from "../../loading";
 
 export const metadata: Metadata = { title: "Simulation run" };
 
-const loadReport = async (id: string) => {
+const loadReport = async (depotId: string, id: string) => {
   try {
-    return await getRunReport(id);
+    return await getRunReport(depotId, id);
   } catch (error) {
     if (error instanceof AppError && error.code === "NOT_FOUND") notFound();
     throw error;
@@ -58,8 +59,9 @@ const ReportPageContent = async ({
   params: Promise<{ id: string }>;
 }) => {
   await connection(); // read live data at request time
+  const { depot } = await requirePageDepot({ officerOnly: true });
   const { id } = await params;
-  const report = await loadReport(id);
+  const report = await loadReport(depot.id, id);
   const { snapshot, strategies, routeMetrics } = report;
   const registration = strategies.find(
     (s) => s.strategy === "REGISTRATION_ORDER",

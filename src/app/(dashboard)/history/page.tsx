@@ -8,6 +8,7 @@ import { PaginationLinks } from "@/components/history/pagination-links";
 import { RunsTable } from "@/components/history/runs-table";
 import { Button } from "@/components/ui/button";
 import { listRuns } from "@/services/simulation.service";
+import { requirePageDepot } from "@/lib/auth/access";
 import { Suspense } from "react";
 import Loading from "../loading";
 
@@ -33,8 +34,9 @@ const HistoryContent = async ({
   searchParams: Promise<{ page?: string }>;
 }) => {
   await connection(); // read live data at request time
+  const { depot } = await requirePageDepot({ officerOnly: true });
   const { page } = await searchParams;
-  const result = await listRuns({ page: Number(page) || 1, pageSize: 20 });
+  const result = await listRuns(depot.id, { page: Number(page) || 1, pageSize: 20 });
 
   return (
     <>

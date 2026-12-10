@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, expect, it } from "vitest";
-import { describeWithDb, resetToDemo } from "./db-helpers";
+import { demo, describeWithDb, resetToDemo } from "./db-helpers";
 
 describeWithDb("simulation.service (database)", async () => {
   const simulation = await import("@/services/simulation.service");
@@ -13,8 +13,8 @@ describeWithDb("simulation.service (database)", async () => {
   afterAll(() => prisma.$disconnect());
 
   it("persists a comparison run with results for both strategies", async () => {
-    const run = await simulation.runSimulation({ mode: "COMPARISON" });
-    const report = await simulation.getRunReport(run.id);
+    const run = await simulation.runSimulation(demo.depotId, { mode: "COMPARISON" });
+    const report = await simulation.getRunReport(demo.depotId, run.id);
 
     expect(report.mode).toBe("COMPARISON");
     expect(report.strategies.map((s) => s.strategy)).toEqual(["REGISTRATION_ORDER", "URGENCY_FIRST"]);
@@ -35,62 +35,62 @@ describeWithDb("simulation.service (database)", async () => {
   });
 
   it("does not modify live inventory or requests", async () => {
-    const before = await inventory.listResources();
-    await simulation.runSimulation({ mode: "URGENCY_FIRST" });
-    const after = await inventory.listResources();
+    const before = await inventory.listResources(demo.depotId);
+    await simulation.runSimulation(demo.depotId, { mode: "URGENCY_FIRST" });
+    const after = await inventory.listResources(demo.depotId);
     expect(after.map((r) => r.availableQuantity)).toEqual(before.map((r) => r.availableQuantity));
     expect(after.map((r) => r.totalRequested)).toEqual(before.map((r) => r.totalRequested));
   });
 
   it("keeps historical results unchanged after the scenario is edited", async () => {
-    const run = await simulation.runSimulation({ mode: "COMPARISON" });
-    const original = await simulation.getRunReport(run.id);
+    const run = await simulation.runSimulation(demo.depotId, { mode: "COMPARISON" });
+    const original = await simulation.getRunReport(demo.depotId, run.id);
 
     // Edit everything the run depended on.
-    const list = await shelters.listShelters();
+    const list = await shelters.listShelters(demo.depotId);
     const a01 = list.find((s) => s.code === "A-01")!;
-    await shelters.updateShelter(a01.id, { name: "Changed", population: 1, urgency: "LOW" });
-    await shelters.setShelterRequests(a01.id, {
+    await shelters.updateShelter(demo.depotId, a01.id, { name: "Changed", population: 1, urgency: "LOW" });
+    await shelters.setShelterRequests(demo.depotId, a01.id, {
       requests: a01.requests.map((r) => ({ resourceId: r.resourceId, quantity: 1 })),
     });
-    const water = (await inventory.listResources()).find((r) => r.code === "WATER")!;
-    await inventory.adjustStock(water.id, { mode: "SET", amount: 999 });
-    const network = await routes.getRoadNetwork();
-    await routes.updateRoad(network.roads[0].id, { blocked: true, travelTime: 500 });
-    await shelters.deleteShelter(list.find((s) => s.code === "B-02")!.id);
-    await scenario.updateScenario({ name: "Renamed scenario" });
+    const water = (await inventory.listResources(demo.depotId)).find((r) => r.code === "WATER")!;
+    await inventory.adjustStock(demo.depotId, water.id, { mode: "SET", amount: 999 });
+    const network = await routes.getRoadNetwork(demo.depotId);
+    await routes.updateRoad(demo.depotId, network.roads[0].id, { blocked: true, travelTime: 500 });
+    await shelters.deleteShelter(demo.depotId, list.find((s) => s.code === "B-02")!.id);
+    await scenario.updateScenario(demo.depotId, { name: "Renamed scenario" });
 
-    const reread = await simulation.getRunReport(run.id);
+    const reread = await simulation.getRunReport(demo.depotId, run.id);
     expect(reread).toEqual(original);
     expect(reread.snapshot.resources.find((r) => r.code === "WATER")?.available).toBe(100);
     expect(reread.snapshot.shelters.find((s) => s.code === "A-01")?.urgency).toBe("CRITICAL");
   });
 
   it("history survives a demo reset unless clearing is requested", async () => {
-    await simulation.runSimulation({ mode: "REGISTRATION_ORDER" });
-    await scenario.resetDemoData({ clearHistory: false });
+    await simulation.runSimulation(demo.depotId, { mode: "REGISTRATION_ORDER" });
+    await scenario.resetDemoData(demo.depotId, { clearHistory: false });
     expect(await prisma.simulationRun.count()).toBe(1);
-    await scenario.resetDemoData({ clearHistory: true });
+    await scenario.resetDemoData(demo.depotId, { clearHistory: true });
     expect(await prisma.simulationRun.count()).toBe(0);
   });
 
   it("refuses to run without shelters", async () => {
-    for (const shelter of await shelters.listShelters()) await shelters.deleteShelter(shelter.id);
-    await expect(simulation.runSimulation({ mode: "COMPARISON" })).rejects.toMatchObject({ code: "INVALID_STATE" });
+    for (const shelter of await shelters.listShelters(demo.depotId)) await shelters.deleteShelter(demo.depotId, shelter.id);
+    await expect(simulation.runSimulation(demo.depotId, { mode: "COMPARISON" })).rejects.toMatchObject({ code: "INVALID_STATE" });
   });
 
   it("rejects an invalid mode", async () => {
-    await expect(simulation.runSimulation({ mode: "RANDOM" as never })).rejects.toThrow();
+    await expect(simulation.runSimulation(demo.depotId, { mode: "RANDOM" as never })).rejects.toThrow();
   });
 
   it("paginates history newest first", async () => {
-    const first = await simulation.runSimulation({ mode: "URGENCY_FIRST" });
-    const second = await simulation.runSimulation({ mode: "REGISTRATION_ORDER" });
-    const page = await simulation.listRuns({ page: 1, pageSize: 1 });
+    const first = await simulation.runSimulation(demo.depotId, { mode: "URGENCY_FIRST" });
+    const second = await simulation.runSimulation(demo.depotId, { mode: "REGISTRATION_ORDER" });
+    const page = await simulation.listRuns(demo.depotId, { page: 1, pageSize: 1 });
     expect(page.total).toBe(2);
     expect(page.pageCount).toBe(2);
     expect(page.runs[0].id).toBe(second.id);
-    const next = await simulation.listRuns({ page: 2, pageSize: 1 });
+    const next = await simulation.listRuns(demo.depotId, { page: 2, pageSize: 1 });
     expect(next.runs[0].id).toBe(first.id);
   });
 });

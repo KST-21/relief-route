@@ -20,14 +20,16 @@ import type { Prisma } from "@/generated/prisma/client";
  * The live scenario (inventory, requests) is never modified: simulations
  * are what-if experiments.
  */
-export const runSimulation = async (input: { mode: RunMode }) => {
+export const runSimulation = async (depotId: string, input: { mode: RunMode }) => {
   const { mode } = runSimulationSchema.parse(input);
-  const snapshot = await captureScenarioSnapshot();
+  const snapshot = await captureScenarioSnapshot(depotId);
   assertSimulatable(snapshot);
   return executeAndPersist(mode, snapshot);
 };
 
 export const executeAndPersist = async (mode: RunMode, snapshot: ScenarioSnapshot) => {
+  if (!snapshot.depot) throw new AppError("INVALID_STATE", "Configure the supply depot before running a simulation.");
+  const depotId = snapshot.depot.id;
   const results: StrategyResult[] =
     mode === "COMPARISON"
       ? Object.values(compareStrategies(snapshot))
@@ -78,6 +80,7 @@ export const executeAndPersist = async (mode: RunMode, snapshot: ScenarioSnapsho
   // Nested writes run in a single transaction.
   return prisma.simulationRun.create({
     data: {
+      depotId,
       scenarioId: snapshot.scenarioId,
       scenarioName: snapshot.scenarioName,
       mode,
@@ -115,13 +118,14 @@ const toJson = (value: unknown): Prisma.InputJsonValue => {
 /* Reading history                                                    */
 /* ------------------------------------------------------------------ */
 
-export const listRuns = async (options: { page?: number; pageSize?: number } = {}) => {
+export const listRuns = async (depotId: string, options: { page?: number; pageSize?: number } = {}) => {
   const pageSize = Math.min(Math.max(options.pageSize ?? 20, 1), 100);
   const page = Math.max(options.page ?? 1, 1);
   // A count and a page need no transaction (it would pin a pooled connection).
   const [total, runs] = await Promise.all([
-    prisma.simulationRun.count(),
+    prisma.simulationRun.count({ where: { depotId } }),
     prisma.simulationRun.findMany({
+      where: { depotId },
       orderBy: { executedAt: "desc" },
       skip: (page - 1) * pageSize,
       take: pageSize,
@@ -169,9 +173,9 @@ const toRunListItem = (row: RunListRow) => {
 export type RunListItem = ReturnType<typeof toRunListItem>;
 
 /** Full report for one run, rebuilt only from data stored with the run. */
-export const getRunReport = async (id: string) => {
-  const run = await prisma.simulationRun.findUnique({
-    where: { id },
+export const getRunReport = async (depotId: string, id: string) => {
+  const run = await prisma.simulationRun.findFirst({
+    where: { id, depotId },
     include: {
       allocationResults: { orderBy: [{ strategy: "asc" }, { processingPosition: "asc" }, { resourceCode: "asc" }] },
       routeResults: { orderBy: { shelterCode: "asc" } },
@@ -215,22 +219,26 @@ export const getRunReport = async (id: string) => {
 };
 export type RunReport = Awaited<ReturnType<typeof getRunReport>>;
 
-export const getRunReports = async (ids: string[]) => {
+export const getRunReports = async (depotId: string, ids: string[]) => {
   if (ids.length < 2) throw new AppError("VALIDATION", "Select two runs to compare.");
-  return Promise.all(ids.map((id) => getRunReport(id)));
+  return Promise.all(ids.map((id) => getRunReport(depotId, id)));
 };
 
 /** Permanently deletes one run (explicit user action only). */
-export const deleteRun = async (id: string) => {
-  if (!(await prisma.simulationRun.findUnique({ where: { id } }))) throw notFound("Simulation run");
+export const deleteRun = async (depotId: string, id: string) => {
+  if (!(await prisma.simulationRun.findFirst({ where: { id, depotId } }))) throw notFound("Simulation run");
   await prisma.simulationRun.delete({ where: { id } });
 };
 
-export const getLatestRunId = async () => {
-  const latest = await prisma.simulationRun.findFirst({ orderBy: { executedAt: "desc" }, select: { id: true } });
+export const getLatestRunId = async (depotId: string) => {
+  const latest = await prisma.simulationRun.findFirst({
+    where: { depotId },
+    orderBy: { executedAt: "desc" },
+    select: { id: true },
+  });
   return latest?.id ?? null;
 };
 
-export const countRuns = async () => {
-  return prisma.simulationRun.count();
+export const countRuns = async (depotId: string) => {
+  return prisma.simulationRun.count({ where: { depotId } });
 };

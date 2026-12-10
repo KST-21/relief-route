@@ -13,10 +13,6 @@ export const ResetDemoCard = ({ runCount }: { runCount: number }) => {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">
-        Replaces all shelters, requests, resources, the depot and the road network with the original fictional demo
-        scenario (3 resources, 4 shelters, 8 roads).
-      </p>
       <Label className="flex items-start gap-2 font-normal">
         <Checkbox
           checked={clearHistory}
@@ -24,8 +20,11 @@ export const ResetDemoCard = ({ runCount }: { runCount: number }) => {
           className="mt-0.5"
         />
         <span>
-          Also delete all simulation history ({runCount} run{runCount === 1 ? "" : "s"}) and allocation reports
-          <span className="block text-xs text-muted-foreground">Off by default. History is kept unless you tick this.</span>
+          Also delete all simulation history ({runCount} run
+          {runCount === 1 ? "" : "s"}) and allocation reports
+          <span className="block text-xs text-muted-foreground">
+            Off by default. History is kept unless you tick this.
+          </span>
         </span>
       </Label>
       <ConfirmDialog
@@ -37,10 +36,17 @@ export const ResetDemoCard = ({ runCount }: { runCount: number }) => {
         title="Reset to the demo scenario?"
         description={
           <>
-            <p>All current shelters, requests, resources, stock adjustments and roads will be replaced.</p>
+            <p>
+              All of this depot&apos;s shelters, requests, resources, stock
+              adjustments and roads will be replaced. Shelter chief accounts
+              linked to a removed shelter lose access to it.
+            </p>
             <p>
               {clearHistory ? (
-                <strong className="text-destructive">All {runCount} simulation runs and every allocation report will also be permanently deleted.</strong>
+                <strong className="text-destructive">
+                  All {runCount} simulation runs and every allocation report
+                  will also be permanently deleted.
+                </strong>
               ) : (
                 "Simulation history and allocation reports will be kept."
               )}
@@ -49,7 +55,11 @@ export const ResetDemoCard = ({ runCount }: { runCount: number }) => {
         }
         confirmLabel="Reset data"
         action={() => resetDemoDataAction({ clearHistory })}
-        successMessage={clearHistory ? "Demo data restored and history cleared" : "Demo data restored (history kept)"}
+        successMessage={
+          clearHistory
+            ? "Demo data restored and history cleared"
+            : "Demo data restored (history kept)"
+        }
         onSuccess={() => setClearHistory(false)}
       />
     </div>

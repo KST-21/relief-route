@@ -33,6 +33,7 @@ import {
 import { formatNumber } from "@/lib/utils/format";
 import { analyseRoutes } from "@/lib/simulation/route-analysis";
 import { captureScenarioSnapshot } from "@/services/scenario.service";
+import { requirePageDepot } from "@/lib/auth/access";
 import { Suspense } from "react";
 import Loading from "../loading";
 
@@ -50,7 +51,8 @@ export default SimulationPage;
 
 const SimulationPageContent = async () => {
   await connection(); // read live data at request time
-  const snapshot = await captureScenarioSnapshot();
+  const { depot } = await requirePageDepot({ officerOnly: true });
+  const snapshot = await captureScenarioSnapshot(depot.id);
   const { resources, shelters } = snapshot;
 
   // Live previews of each strategy's processing order (same algorithms the run uses).
@@ -145,10 +147,6 @@ const SimulationPageContent = async () => {
       <Card>
         <CardHeader>
           <CardTitle>Scenario input</CardTitle>
-          <CardDescription>
-            Depot inventory and shelter requests that the next run will use, in
-            registration order.
-          </CardDescription>
         </CardHeader>
         <CardContent className="overflow-x-auto">
           <Table>

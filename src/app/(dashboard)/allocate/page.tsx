@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { getAllocationWorkspace } from "@/services/allocation.service";
 import { STRATEGIES } from "@/types/domain";
+import { requirePageDepot } from "@/lib/auth/access";
 import { Suspense } from "react";
 import Loading from "../loading";
 
@@ -42,8 +43,9 @@ const AllocatePageContent = async ({
   searchParams: Promise<{ strategy?: string }>;
 }) => {
   await connection(); // read live data at request time
+  const { depot } = await requirePageDepot({ officerOnly: true });
   const { strategy } = await searchParams;
-  const workspace = await getAllocationWorkspace();
+  const workspace = await getAllocationWorkspace(depot.id);
   const hasDemand = workspace.shelters.some((shelter) =>
     workspace.resources.some(
       (resource) => (shelter.requests[resource.code] ?? 0) > 0,

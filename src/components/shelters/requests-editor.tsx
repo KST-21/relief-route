@@ -18,7 +18,8 @@ interface ResourceOption {
   code: string;
   name: string;
   unit: string;
-  availableQuantity: number;
+  /** Omitted for shelter chiefs, who may not see depot stock. */
+  availableQuantity?: number;
 }
 
 type FormInput = z.input<typeof shelterRequestsSchema>;
@@ -27,10 +28,12 @@ export const RequestsEditor = ({
   shelterId,
   resources,
   current,
+  showStock = true,
 }: {
   shelterId: string;
   resources: ResourceOption[];
   current: Record<string, number>;
+  showStock?: boolean;
 }) => {
   const { pending, run } = useServerAction();
   const form = useForm<FormInput, unknown, ShelterRequestsValues>({
@@ -49,7 +52,13 @@ export const RequestsEditor = ({
   );
 
   if (resources.length === 0) {
-    return <p className="text-sm text-muted-foreground">Add resources in Inventory before configuring requests.</p>;
+    return (
+      <p className="text-sm text-muted-foreground">
+        {showStock
+          ? "Add resources in Inventory before configuring requests."
+          : "The depot has not listed any supplies yet."}
+      </p>
+    );
   }
 
   return (
@@ -59,7 +68,7 @@ export const RequestsEditor = ({
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>Resource</TableHead>
-              <TableHead className="text-right">Depot stock</TableHead>
+              {showStock ? <TableHead className="text-right">Depot stock</TableHead> : null}
               <TableHead className="w-40 text-right">Requested</TableHead>
             </TableRow>
           </TableHeader>
@@ -74,9 +83,11 @@ export const RequestsEditor = ({
                     </label>
                     <span className="ml-1 text-xs text-muted-foreground">({resource.unit})</span>
                   </TableCell>
-                  <TableCell className="text-right tabular-nums text-muted-foreground">
-                    {formatNumber(resource.availableQuantity)}
-                  </TableCell>
+                  {showStock ? (
+                    <TableCell className="text-right tabular-nums text-muted-foreground">
+                      {formatNumber(resource.availableQuantity ?? 0)}
+                    </TableCell>
+                  ) : null}
                   <TableCell className="text-right">
                     <Input
                       id={`request-${resource.id}`}

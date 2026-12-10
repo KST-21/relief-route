@@ -7,6 +7,7 @@ import { RoutePlanner } from "@/components/routes/route-planner";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { getRoadNetwork } from "@/services/route.service";
+import { requirePageDepot } from "@/lib/auth/access";
 import { Suspense } from "react";
 import Loading from "../loading";
 
@@ -32,9 +33,10 @@ const RoutesPageContent = async ({
   searchParams: Promise<{ shelter?: string }>;
 }) => {
   await connection(); // read live data at request time
+  const { depot } = await requirePageDepot({ officerOnly: true });
   const [{ shelter }, network] = await Promise.all([
     searchParams,
-    getRoadNetwork(),
+    getRoadNetwork(depot.id),
   ]);
 
   return (

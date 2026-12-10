@@ -33,6 +33,8 @@ import {
 import { formatNumber, formatPercent } from "@/lib/utils/format";
 import { RUN_MODE_LABEL, STRATEGY_LABEL } from "@/types/domain";
 import { getDashboardData } from "@/services/dashboard.service";
+import { requirePageDepot, requirePageUser } from "@/lib/auth/access";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import Loading from "../loading";
 
@@ -50,14 +52,19 @@ export default DashboardPage;
 
 const DashboardContent = async () => {
   await connection(); // read live data at request time
-  const data = await getDashboardData();
+  const user = await requirePageUser();
+  if (user.role === "SHELTER_CHIEF") redirect("/my-shelter");
+  const { depot, canEdit } = await requirePageDepot();
+  const data = await getDashboardData(depot.id);
   const { totals, latestRun } = data;
 
   return (
     <>
       <PageHeader
         title="Operations Dashboard"
+        description={depot.name}
         actions={
+          canEdit ? (
           <>
             <Button variant="outline" asChild>
               <Link href="/simulation">
@@ -70,6 +77,7 @@ const DashboardContent = async () => {
               </Link>
             </Button>
           </>
+          ) : null
         }
       />
 
@@ -228,15 +236,17 @@ const DashboardContent = async () => {
                     </dl>
                   </div>
                 ))}
-                <Button variant="outline" size="sm" className="w-full" asChild>
-                  <Link href={`/history/${latestRun.id}`}>Open run</Link>
-                </Button>
+                {canEdit ? (
+                  <Button variant="outline" size="sm" className="w-full" asChild>
+                    <Link href={`/history/${latestRun.id}`}>Open run</Link>
+                  </Button>
+                ) : null}
               </div>
-            ) : (
+            ) : canEdit ? (
               <Button asChild size="sm">
                 <Link href="/simulation">Run first simulation</Link>
               </Button>
-            )}
+            ) : null}
           </CardContent>
         </Card>
       </div>
@@ -260,9 +270,11 @@ const DashboardContent = async () => {
               title="Nothing allocated yet"
               description="Confirmed allocations will appear here."
               action={
-                <Button asChild size="sm">
-                  <Link href="/allocate">Allocate supplies</Link>
-                </Button>
+                canEdit ? (
+                  <Button asChild size="sm">
+                    <Link href="/allocate">Allocate supplies</Link>
+                  </Button>
+                ) : undefined
               }
             />
           ) : (

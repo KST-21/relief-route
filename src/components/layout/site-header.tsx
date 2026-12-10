@@ -32,7 +32,7 @@ const HeaderBreadcrumb = ({ pathname }: { pathname: string }) => {
       <BreadcrumbList className="flex-nowrap">
         <BreadcrumbItem className="hidden sm:inline-flex">
           <BreadcrumbLink asChild>
-            <Link href="/dashboard">ReliefRoute</Link>
+            <Link href="/">ReliefRoute</Link>
           </BreadcrumbLink>
         </BreadcrumbItem>
         {crumbs.map((crumb, index) => (

@@ -7,15 +7,15 @@ import { listResources } from "@/services/inventory.service";
 import { countRuns, getRunReport, listRuns } from "@/services/simulation.service";
 
 /** All dashboard figures, computed from persisted data. */
-export const getDashboardData = async () => {
+export const getDashboardData = async (depotId: string) => {
   const [resources, shelterCounts, pendingRequests, runCount, recent, allocationTotals, recentAllocations] = await Promise.all([
-    listResources(),
-    prisma.shelter.groupBy({ by: ["urgency"], orderBy: { urgency: "asc" }, _count: { _all: true } }),
-    prisma.shelterRequest.count({ where: { quantity: { gt: 0 } } }),
-    countRuns(),
-    listRuns({ page: 1, pageSize: 1 }),
-    getAllocationTotals(),
-    listAllocations({ page: 1, pageSize: 5 }),
+    listResources(depotId),
+    prisma.shelter.groupBy({ by: ["urgency"], where: { depotId }, orderBy: { urgency: "asc" }, _count: { _all: true } }),
+    prisma.shelterRequest.count({ where: { quantity: { gt: 0 }, shelter: { depotId } } }),
+    countRuns(depotId),
+    listRuns(depotId, { page: 1, pageSize: 1 }),
+    getAllocationTotals(depotId),
+    listAllocations(depotId, { page: 1, pageSize: 5 }),
   ]);
 
   const urgencyDistribution = URGENCY_LEVELS.map((urgency) => {
@@ -24,7 +24,7 @@ export const getDashboardData = async () => {
     return { urgency: urgency as UrgencyLevel, count };
   });
 
-  const latestRun = recent.runs[0] ? await getRunReport(recent.runs[0].id) : null;
+  const latestRun = recent.runs[0] ? await getRunReport(depotId, recent.runs[0].id) : null;
   const latestStrategies: StoredStrategyResult[] = latestRun?.strategies ?? [];
 
   return {

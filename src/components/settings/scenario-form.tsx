@@ -50,11 +50,11 @@ export const ScenarioForm = ({ scenario }: { scenario: { name: string; descripti
 
 type DepotInput = z.input<typeof depotSchema>;
 
-export const DepotForm = ({ depot }: { depot: { name: string } | null }) => {
+export const DepotForm = ({ depot }: { depot: { name: string } }) => {
   const { pending, run } = useServerAction();
   const form = useForm<DepotInput>({
     resolver: zodResolver(depotSchema),
-    values: { name: depot?.name ?? "Central Supply Depot" },
+    values: { name: depot.name },
   });
   const { errors, isDirty } = form.formState;
 
@@ -62,7 +62,7 @@ export const DepotForm = ({ depot }: { depot: { name: string } | null }) => {
     <form
       noValidate
       onSubmit={form.handleSubmit((values) =>
-        run(() => updateDepotAction(values), { success: depot ? "Depot renamed" : "Depot created" }),
+        run(() => updateDepotAction(values), { success: "Depot renamed" }),
       )}
     >
       <FieldGroup>
@@ -72,8 +72,8 @@ export const DepotForm = ({ depot }: { depot: { name: string } | null }) => {
           <FieldError errors={[errors.name]} />
         </Field>
         <div>
-          <Button type="submit" disabled={pending || (!!depot && !isDirty)}>
-            {pending ? <Loader2 className="animate-spin" /> : <Save />} {depot ? "Save depot" : "Create depot"}
+          <Button type="submit" disabled={pending || !isDirty}>
+            {pending ? <Loader2 className="animate-spin" /> : <Save />} Save depot
           </Button>
         </div>
       </FieldGroup>

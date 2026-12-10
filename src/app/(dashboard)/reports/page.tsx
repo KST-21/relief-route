@@ -13,6 +13,7 @@ import {
   getAllocationTotals,
   listAllocations,
 } from "@/services/allocation.service";
+import { requirePageDepot } from "@/lib/auth/access";
 import { Suspense } from "react";
 import Loading from "../loading";
 
@@ -38,23 +39,24 @@ const ReportsPageContent = async ({
   searchParams: Promise<{ page?: string }>;
 }) => {
   await connection(); // read live data at request time
+  const { depot, canEdit } = await requirePageDepot();
   const { page } = await searchParams;
   const [result, totals] = await Promise.all([
-    listAllocations({ page: Number(page) || 1, pageSize: 20 }),
-    getAllocationTotals(),
+    listAllocations(depot.id, { page: Number(page) || 1, pageSize: 20 }),
+    getAllocationTotals(depot.id),
   ]);
 
-  const allocateButton = (
+  const allocateButton = canEdit ? (
     <Button asChild>
       <Link href="/allocate">
         <Truck /> Allocate supplies
       </Link>
     </Button>
-  );
+  ) : undefined;
 
   return (
     <>
-      <PageHeader title="Reports" actions={allocateButton} />
+      <PageHeader title="Reports" description={depot.name} actions={allocateButton} />
       {result.total === 0 ? (
         <EmptyState
           icon={BarChart3}

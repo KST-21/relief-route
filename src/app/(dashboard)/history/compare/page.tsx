@@ -15,6 +15,7 @@ import { formatNumber } from "@/lib/utils/format";
 import { DateTime } from "@/components/shared/date-time";
 import { RUN_MODE_LABEL, STRATEGY_LABEL } from "@/types/domain";
 import { getRunReports, type RunReport } from "@/services/simulation.service";
+import { requirePageDepot } from "@/lib/auth/access";
 import { Suspense } from "react";
 import Loading from "../../loading";
 
@@ -32,12 +33,13 @@ export default CompareRunsPage;
 
 const CompareRunsPageContent = async ({ searchParams }: { searchParams: Promise<{ a?: string; b?: string }> }) => {
   await connection(); // read live data at request time
+  const { depot } = await requirePageDepot({ officerOnly: true });
   const { a, b } = await searchParams;
   if (!a || !b) notFound();
 
   let reports: RunReport[];
   try {
-    reports = await getRunReports([a, b]);
+    reports = await getRunReports(depot.id, [a, b]);
   } catch (error) {
     if (error instanceof AppError) notFound();
     throw error;

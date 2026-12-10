@@ -31,13 +31,17 @@ export interface NetworkRoad {
   blocked: boolean;
 }
 
-/** Loads the road network and computes current shortest routes. */
-export const getRoadNetwork = async () => {
+/** Loads a depot's road network and computes current shortest routes. */
+export const getRoadNetwork = async (depotId: string) => {
   const [nodes, roads, depot, shelters] = await prisma.$transaction([
-    prisma.graphNode.findMany({ include: { shelter: true, depot: true }, orderBy: { createdAt: "asc" } }),
-    prisma.road.findMany({ orderBy: { createdAt: "asc" } }),
-    prisma.depot.findFirst(),
-    prisma.shelter.findMany({ orderBy: { registrationOrder: "asc" } }),
+    prisma.graphNode.findMany({
+      where: { depotId },
+      include: { shelter: true, depot: true },
+      orderBy: { createdAt: "asc" },
+    }),
+    prisma.road.findMany({ where: { fromNode: { depotId } }, orderBy: { createdAt: "asc" } }),
+    prisma.depot.findUnique({ where: { id: depotId } }),
+    prisma.shelter.findMany({ where: { depotId }, orderBy: { registrationOrder: "asc" } }),
   ]);
   const labelById = new Map(nodes.map((node) => [node.id, node.label]));
 
@@ -78,10 +82,10 @@ export const getRoadNetwork = async () => {
 };
 export type RoadNetwork = Awaited<ReturnType<typeof getRoadNetwork>>;
 
-export const createRoad = async (input: RoadCreateInput) => {
+export const createRoad = async (depotId: string, input: RoadCreateInput) => {
   const values = roadCreateSchema.parse(input);
   const [fromNodeId, toNodeId] = orderedNodePair(values.fromNodeId, values.toNodeId);
-  const nodes = await prisma.graphNode.findMany({ where: { id: { in: [fromNodeId, toNodeId] } } });
+  const nodes = await prisma.graphNode.findMany({ where: { depotId, id: { in: [fromNodeId, toNodeId] } } });
   if (nodes.length !== 2) {
     throw new AppError("VALIDATION", "Both ends of the road must be existing nodes.");
   }
@@ -96,20 +100,20 @@ export const createRoad = async (input: RoadCreateInput) => {
   });
 };
 
-export const updateRoad = async (id: string, input: RoadUpdateValues) => {
+export const updateRoad = async (depotId: string, id: string, input: RoadUpdateValues) => {
   const values = roadUpdateSchema.parse(input);
-  if (!(await prisma.road.findUnique({ where: { id } }))) throw notFound("Road");
+  if (!(await prisma.road.findFirst({ where: { id, fromNode: { depotId } } }))) throw notFound("Road");
   return prisma.road.update({ where: { id }, data: values });
 };
 
-export const deleteRoad = async (id: string) => {
-  if (!(await prisma.road.findUnique({ where: { id } }))) throw notFound("Road");
+export const deleteRoad = async (depotId: string, id: string) => {
+  if (!(await prisma.road.findFirst({ where: { id, fromNode: { depotId } } }))) throw notFound("Road");
   return prisma.road.delete({ where: { id } });
 };
 
-export const updateNodePosition = async (id: string, position: { x: number; y: number }) => {
+export const updateNodePosition = async (depotId: string, id: string, position: { x: number; y: number }) => {
   const values = nodePositionSchema.parse(position);
-  if (!(await prisma.graphNode.findUnique({ where: { id } }))) throw notFound("Node");
+  if (!(await prisma.graphNode.findFirst({ where: { id, depotId } }))) throw notFound("Node");
   return prisma.graphNode.update({
     where: { id },
     data: { positionX: Math.round(values.x), positionY: Math.round(values.y) },

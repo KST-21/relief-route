@@ -6,6 +6,7 @@ import { ArrowDownUp, History, Pencil } from "lucide-react";
 import { AdjustStockDialog } from "@/components/inventory/adjust-stock-dialog";
 import { DeleteResourceButton } from "@/components/inventory/delete-resource-button";
 import { ResourceFormDialog } from "@/components/inventory/resource-form-dialog";
+import { AdjustmentReason } from "@/components/inventory/adjustment-reason";
 import { PageHeader } from "@/components/layout/page-header";
 import { StockBadge, UrgencyBadge } from "@/components/shared/badges";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -19,14 +20,15 @@ import { DateTime } from "@/components/shared/date-time";
 import { STRATEGY_LABEL } from "@/types/domain";
 import { Boxes, ClipboardList, PackageX } from "lucide-react";
 import { getResource, getResourceAllocationHistory } from "@/services/inventory.service";
+import { requirePageDepot } from "@/lib/auth/access";
 import { Suspense } from "react";
 import Loading from "../../loading";
 
 export const metadata: Metadata = { title: "Resource details" };
 
-const loadResource = async (id: string) => {
+const loadResource = async (depotId: string, id: string) => {
   try {
-    return await getResource(id);
+    return await getResource(depotId, id);
   } catch (error) {
     if (error instanceof AppError && error.code === "NOT_FOUND") notFound();
     throw error;
@@ -46,8 +48,9 @@ export default ResourceDetailPage;
 const ResourceDetailPageContent = async ({ params }: { params: Promise<{ id: string }> }) => {
   await connection(); // read live data at request time
   const { id } = await params;
-  const resource = await loadResource(id);
-  const history = await getResourceAllocationHistory(id);
+  const { depot, canEdit } = await requirePageDepot();
+  const resource = await loadResource(depot.id, id);
+  const history = await getResourceAllocationHistory(depot.id, id);
   const totalRequested = resource.requests.reduce((total, request) => total + request.quantity, 0);
   const shortfall = Math.max(0, totalRequested - resource.availableQuantity);
 
@@ -57,6 +60,7 @@ const ResourceDetailPageContent = async ({ params }: { params: Promise<{ id: str
         title={resource.name}
         description={`${resource.code} · measured in ${resource.unit}${resource.description ? ` · ${resource.description}` : ""}`}
         actions={
+          canEdit ? (
           <>
             <AdjustStockDialog
               resource={resource}
@@ -76,6 +80,7 @@ const ResourceDetailPageContent = async ({ params }: { params: Promise<{ id: str
             />
             <DeleteResourceButton resource={resource} requestCount={resource.requests.length} redirectTo="/inventory" />
           </>
+          ) : null
         }
       />
 
@@ -117,9 +122,13 @@ const ResourceDetailPageContent = async ({ params }: { params: Promise<{ id: str
                   {resource.requests.map((request) => (
                     <TableRow key={request.id}>
                       <TableCell>
-                        <Link href={`/shelters/${request.shelter.id}`} className="text-primary hover:underline">
-                          {request.shelter.code}
-                        </Link>{" "}
+                        {canEdit ? (
+                          <Link href={`/shelters/${request.shelter.id}`} className="text-primary hover:underline">
+                            {request.shelter.code}
+                          </Link>
+                        ) : (
+                          <span className="font-medium">{request.shelter.code}</span>
+                        )}{" "}
                         <span className="text-muted-foreground">{request.shelter.name}</span>
                       </TableCell>
                       <TableCell>
@@ -137,7 +146,12 @@ const ResourceDetailPageContent = async ({ params }: { params: Promise<{ id: str
         <Card>
           <CardHeader>
             <CardTitle>Stock adjustments</CardTitle>
-            <CardDescription>Most recent 50 changes.</CardDescription>
+            <CardDescription>
+              Most recent 50 changes.{" "}
+              <Link href={`/inventory/changes?resource=${resource.id}`} className="text-primary underline-offset-4 hover:underline">
+                Full stock history
+              </Link>
+            </CardDescription>
           </CardHeader>
           <CardContent>
             {resource.adjustments.length === 0 ? (
@@ -163,7 +177,9 @@ const ResourceDetailPageContent = async ({ params }: { params: Promise<{ id: str
                         {formatNumber(adjustment.delta)}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">{formatNumber(adjustment.quantityAfter)}</TableCell>
-                      <TableCell className="text-muted-foreground">{adjustment.reason ?? "—"}</TableCell>
+                      <TableCell>
+                        <AdjustmentReason reason={adjustment.reason} allocation={adjustment.allocation} />
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -199,9 +215,13 @@ const ResourceDetailPageContent = async ({ params }: { params: Promise<{ id: str
                   {history.map((line) => (
                     <TableRow key={line.id}>
                       <TableCell>
-                        <Link href={`/history/${line.run.id}`} className="text-primary hover:underline">
-                          #{line.run.runNumber}
-                        </Link>
+                        {canEdit ? (
+                          <Link href={`/history/${line.run.id}`} className="text-primary hover:underline">
+                            #{line.run.runNumber}
+                          </Link>
+                        ) : (
+                          <>#{line.run.runNumber}</>
+                        )}
                       </TableCell>
                       <TableCell>{STRATEGY_LABEL[line.strategy]}</TableCell>
                       <TableCell className="text-right tabular-nums">{line.processingPosition}</TableCell>

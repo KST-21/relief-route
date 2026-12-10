@@ -15,14 +15,15 @@ import { AppError } from "@/lib/errors";
 import { formatNumber, formatPercent } from "@/lib/utils/format";
 import { getAllocation } from "@/services/allocation.service";
 import { STRATEGY_LABEL } from "@/types/domain";
+import { requirePageDepot } from "@/lib/auth/access";
 import { Suspense } from "react";
 import Loading from "../../loading";
 
 export const metadata: Metadata = { title: "Allocation report" };
 
-const loadAllocation = async (id: string) => {
+const loadAllocation = async (depotId: string, id: string) => {
   try {
-    return await getAllocation(id);
+    return await getAllocation(depotId, id);
   } catch (error) {
     if (error instanceof AppError && error.code === "NOT_FOUND") notFound();
     throw error;
@@ -42,7 +43,8 @@ export default AllocationReportPage;
 const AllocationReportContent = async ({ params }: { params: Promise<{ id: string }> }) => {
   await connection(); // read live data at request time
   const { id } = await params;
-  const allocation = await loadAllocation(id);
+  const { depot, canEdit } = await requirePageDepot();
+  const allocation = await loadAllocation(depot.id, id);
   const requestedBefore = allocation.items.reduce((total, item) => total + item.requestedBefore, 0);
 
   return (
@@ -152,9 +154,13 @@ const AllocationReportContent = async ({ params }: { params: Promise<{ id: strin
                   return (
                     <TableRow key={shelter.shelterId}>
                       <TableCell>
-                        <Link href={`/shelters/${shelter.shelterId}`} className="font-medium text-primary hover:underline">
-                          {shelter.shelterCode}
-                        </Link>
+                        {canEdit ? (
+                          <Link href={`/shelters/${shelter.shelterId}`} className="font-medium text-primary hover:underline">
+                            {shelter.shelterCode}
+                          </Link>
+                        ) : (
+                          <span className="font-medium">{shelter.shelterCode}</span>
+                        )}
                         <span className="block text-xs text-muted-foreground">{shelter.shelterName}</span>
                       </TableCell>
                       <TableCell>

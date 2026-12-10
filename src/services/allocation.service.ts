@@ -11,8 +11,8 @@ import { captureScenarioSnapshot } from "@/services/scenario.service";
  * outstanding requests, and whether each shelter can currently be reached
  * from the depot.
  */
-export const getAllocationWorkspace = async () => {
-  const snapshot = await captureScenarioSnapshot();
+export const getAllocationWorkspace = async (depotId: string) => {
+  const snapshot = await captureScenarioSnapshot(depotId);
   const routes = snapshot.depot
     ? analyseRoutes({
         depotNodeId: snapshot.depot.nodeId,
@@ -44,7 +44,7 @@ export type AllocationWorkspace = Awaited<ReturnType<typeof getAllocationWorkspa
  * concurrency), so a concurrent change aborts the commit instead of
  * over-allocating.
  */
-export const commitAllocation = async (input: CommitAllocationInput) => {
+export const commitAllocation = async (depotId: string, input: CommitAllocationInput) => {
   const values = commitAllocationSchema.parse(input);
 
   return prisma.$transaction(
@@ -52,8 +52,9 @@ export const commitAllocation = async (input: CommitAllocationInput) => {
       const resourceIds = [...new Set(values.items.map((item) => item.resourceId))];
       const shelterIds = [...new Set(values.items.map((item) => item.shelterId))];
       const [resources, shelters] = await Promise.all([
-        tx.resource.findMany({ where: { id: { in: resourceIds } } }),
-        tx.shelter.findMany({ where: { id: { in: shelterIds } }, include: { requests: true } }),
+        // Scoped to the depot: another depot's stock or shelters read as missing.
+        tx.resource.findMany({ where: { depotId, id: { in: resourceIds } } }),
+        tx.shelter.findMany({ where: { depotId, id: { in: shelterIds } }, include: { requests: true } }),
       ]);
       const resourceById = new Map(resources.map((resource) => [resource.id, resource]));
       const shelterById = new Map(shelters.map((shelter) => [shelter.id, shelter]));
@@ -88,6 +89,7 @@ export const commitAllocation = async (input: CommitAllocationInput) => {
 
       const allocation = await tx.allocation.create({
         data: {
+          depotId,
           strategy: values.strategy,
           note: values.note ?? null,
           totalQuantity: values.items.reduce((total, item) => total + item.quantity, 0),
@@ -125,6 +127,7 @@ export const commitAllocation = async (input: CommitAllocationInput) => {
             quantityBefore: before,
             quantityAfter: before - total,
             reason: `Allocation #${allocation.allocationNumber}`,
+            allocationId: allocation.id,
           },
         });
       }
@@ -149,13 +152,14 @@ export const commitAllocation = async (input: CommitAllocationInput) => {
 /* Reading allocation reports                                          */
 /* ------------------------------------------------------------------ */
 
-export const listAllocations = async (options: { page?: number; pageSize?: number } = {}) => {
+export const listAllocations = async (depotId: string, options: { page?: number; pageSize?: number } = {}) => {
   const pageSize = Math.min(Math.max(options.pageSize ?? 20, 1), 100);
   const page = Math.max(options.page ?? 1, 1);
   // A count and a page need no transaction (it would pin a pooled connection).
   const [total, allocations] = await Promise.all([
-    prisma.allocation.count(),
+    prisma.allocation.count({ where: { depotId } }),
     prisma.allocation.findMany({
+      where: { depotId },
       orderBy: { allocatedAt: "desc" },
       skip: (page - 1) * pageSize,
       take: pageSize,
@@ -194,15 +198,15 @@ export interface AllocationResourceTotal {
 }
 
 /** One committed allocation, grouped by shelter and by resource. */
-export const getAllocation = async (id: string) => {
-  const allocation = await prisma.allocation.findUnique({
-    where: { id },
+export const getAllocation = async (depotId: string, id: string) => {
+  const allocation = await prisma.allocation.findFirst({
+    where: { id, depotId },
     include: { items: { orderBy: [{ shelterCode: "asc" }, { resourceCode: "asc" }] } },
   });
   if (!allocation) throw notFound("Allocation");
 
   const adjustments = await prisma.inventoryAdjustment.findMany({
-    where: { reason: `Allocation #${allocation.allocationNumber}` },
+    where: { allocationId: allocation.id },
     select: { resourceId: true, quantityBefore: true, quantityAfter: true },
   });
 
@@ -251,7 +255,32 @@ export const getAllocation = async (id: string) => {
 };
 export type AllocationReport = Awaited<ReturnType<typeof getAllocation>>;
 
-export const getAllocationTotals = async () => {
-  const result = await prisma.allocation.aggregate({ _sum: { totalQuantity: true }, _count: { _all: true } });
+export const getAllocationTotals = async (depotId: string) => {
+  const result = await prisma.allocation.aggregate({
+    where: { depotId },
+    _sum: { totalQuantity: true },
+    _count: { _all: true },
+  });
   return { totalQuantity: result._sum.totalQuantity ?? 0, count: result._count._all };
+};
+
+/**
+ * Committed allocations received by one shelter, newest first. Used by the
+ * shelter chief, who sees only their own shelter's lines.
+ */
+export const listShelterAllocationItems = async (depotId: string, shelterId: string, take = 200) => {
+  return prisma.allocationItem.findMany({
+    where: { shelterId, allocation: { depotId } },
+    orderBy: [{ allocation: { allocatedAt: "desc" } }, { resourceCode: "asc" }],
+    take,
+    select: {
+      id: true,
+      resourceCode: true,
+      resourceName: true,
+      unit: true,
+      requestedBefore: true,
+      quantity: true,
+      allocation: { select: { id: true, allocationNumber: true, allocatedAt: true } },
+    },
+  });
 };

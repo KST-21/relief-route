@@ -23,14 +23,15 @@ import {
   getShelterAllocationHistory,
   getShelterLatestUnmetDemand,
 } from "@/services/shelter.service";
+import { requirePageDepot } from "@/lib/auth/access";
 import { Suspense } from "react";
 import Loading from "../../loading";
 
 export const metadata: Metadata = { title: "Shelter details" };
 
-const loadShelter = async (id: string) => {
+const loadShelter = async (depotId: string, id: string) => {
   try {
-    return await getShelter(id);
+    return await getShelter(depotId, id);
   } catch (error) {
     if (error instanceof AppError && error.code === "NOT_FOUND") notFound();
     throw error;
@@ -49,13 +50,14 @@ export default ShelterDetailPage;
 
 const ShelterDetailPageContent = async ({ params }: { params: Promise<{ id: string }> }) => {
   await connection(); // read live data at request time
+  const { depot } = await requirePageDepot({ officerOnly: true });
   const { id } = await params;
-  const shelter = await loadShelter(id);
+  const shelter = await loadShelter(depot.id, id);
   const [resources, history, latest, network] = await Promise.all([
-    listResources(),
-    getShelterAllocationHistory(id),
-    getShelterLatestUnmetDemand(id),
-    getRoadNetwork(),
+    listResources(depot.id),
+    getShelterAllocationHistory(depot.id, id),
+    getShelterLatestUnmetDemand(depot.id, id),
+    getRoadNetwork(depot.id),
   ]);
   const route = network.analysis.routes.find((entry) => entry.shelterId === id);
   const currentRequests = Object.fromEntries(shelter.requests.map((request) => [request.resourceId, request.quantity]));

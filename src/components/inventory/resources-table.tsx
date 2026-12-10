@@ -116,10 +116,13 @@ const resourceColumns = columns.columns([
   }),
 ]);
 
-export const ResourcesTable = ({ resources }: { resources: ResourceRow[] }) => {
+/** Without the actions column, for read-only viewers (admins). */
+const readOnlyColumns = resourceColumns.filter((column) => column.id !== "actions");
+
+export const ResourcesTable = ({ resources, readOnly = false }: { resources: ResourceRow[]; readOnly?: boolean }) => {
   return (
     <DataTable
-      columns={resourceColumns}
+      columns={readOnly ? readOnlyColumns : resourceColumns}
       data={resources}
       getRowId={(row) => row.id}
       searchPlaceholder="Search resources…"

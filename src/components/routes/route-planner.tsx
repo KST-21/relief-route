@@ -77,10 +77,6 @@ export const RoutePlanner = ({
         <Card className="gap-3">
           <CardHeader>
             <CardTitle>Road network</CardTitle>
-            <CardDescription>
-              Drag nodes to rearrange the schematic map. Click a shelter to
-              highlight its shortest route. Dashed red roads are blocked.
-            </CardDescription>
           </CardHeader>
           <CardContent>
             <NetworkGraph
@@ -197,10 +193,6 @@ export const RoutePlanner = ({
       <Card>
         <CardHeader>
           <CardTitle>Shortest routes from the depot</CardTitle>
-          <CardDescription>
-            Each shelter&apos;s route is computed independently from one
-            Dijkstra run. Select a row to highlight it.
-          </CardDescription>
         </CardHeader>
         <CardContent>
           <RouteResultsTable
@@ -214,10 +206,6 @@ export const RoutePlanner = ({
       <Card>
         <CardHeader>
           <CardTitle>Manage roads</CardTitle>
-          <CardDescription>
-            Roads are two-way, with non-negative travel times in minutes. Every
-            change recalculates the shortest routes.
-          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <AddRoadForm

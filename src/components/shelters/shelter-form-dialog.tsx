@@ -87,7 +87,7 @@ export const ShelterFormDialog = ({
             <DialogDescription>
               {isEdit
                 ? "Update the shelter's details. The shelter ID cannot be changed."
-                : "A road-network node is created for the shelter automatically. Connect it to the network in the Route Planner."}
+                : "For shelters that cannot register online. Shelters you add are verified immediately, and a road-network node is created for them; connect it in the Route Planner."}
             </DialogDescription>
           </DialogHeader>
 

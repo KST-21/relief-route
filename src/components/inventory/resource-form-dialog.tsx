@@ -4,7 +4,10 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
-import { createResourceAction, updateResourceAction } from "@/actions/inventory.actions";
+import {
+  createResourceAction,
+  updateResourceAction,
+} from "@/actions/inventory.actions";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,7 +18,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useServerAction } from "@/hooks/use-server-action";
@@ -35,7 +44,13 @@ interface ExistingResource {
   availableQuantity: number;
 }
 
-export const ResourceFormDialog = ({ resource, trigger }: { resource?: ExistingResource; trigger: React.ReactNode }) => {
+export const ResourceFormDialog = ({
+  resource,
+  trigger,
+}: {
+  resource?: ExistingResource;
+  trigger: React.ReactNode;
+}) => {
   const [open, setOpen] = useState(false);
   const isEdit = Boolean(resource);
   const { pending, run } = useServerAction();
@@ -63,15 +78,22 @@ export const ResourceFormDialog = ({ resource, trigger }: { resource?: ExistingR
     run(
       () =>
         resource
-          ? updateResourceAction(resource.id, { name: values.name, unit: values.unit, description: values.description })
+          ? updateResourceAction(resource.id, {
+              name: values.name,
+              unit: values.unit,
+              description: values.description,
+            })
           : createResourceAction(values),
       {
-        success: isEdit ? `Resource ${values.code} updated` : `Resource ${values.code} added`,
+        success: isEdit
+          ? `Resource ${values.code} updated`
+          : `Resource ${values.code} added`,
         onSuccess: () => {
           setOpen(false);
           if (!isEdit) form.reset(defaults());
         },
-        onError: (result) => applyServerFieldErrors(form.setError, result.fieldErrors),
+        onError: (result) =>
+          applyServerFieldErrors(form.setError, result.fieldErrors),
       },
     ),
   );
@@ -88,12 +110,9 @@ export const ResourceFormDialog = ({ resource, trigger }: { resource?: ExistingR
       <DialogContent className="sm:max-w-md">
         <form onSubmit={onSubmit} noValidate>
           <DialogHeader>
-            <DialogTitle>{isEdit ? `Edit ${resource?.name}` : "Add resource"}</DialogTitle>
-            <DialogDescription>
-              {isEdit
-                ? "Update descriptive details. Use “Adjust stock” to change quantities."
-                : "Each resource keeps its own, independent inventory."}
-            </DialogDescription>
+            <DialogTitle>
+              {isEdit ? `Edit ${resource?.name}` : "Add resource"}
+            </DialogTitle>
           </DialogHeader>
           <FieldGroup className="py-4">
             <div className="grid gap-4 sm:grid-cols-2">
@@ -111,18 +130,29 @@ export const ResourceFormDialog = ({ resource, trigger }: { resource?: ExistingR
               </Field>
               <Field data-invalid={!!errors.unit}>
                 <FieldLabel htmlFor="resource-unit">Unit</FieldLabel>
-                <Input id="resource-unit" placeholder="e.g. pieces" aria-invalid={!!errors.unit} {...form.register("unit")} />
+                <Input
+                  id="resource-unit"
+                  placeholder="e.g. pieces"
+                  aria-invalid={!!errors.unit}
+                  {...form.register("unit")}
+                />
                 <FieldError errors={[errors.unit]} />
               </Field>
             </div>
             <Field data-invalid={!!errors.name}>
               <FieldLabel htmlFor="resource-name">Name</FieldLabel>
-              <Input id="resource-name" aria-invalid={!!errors.name} {...form.register("name")} />
+              <Input
+                id="resource-name"
+                aria-invalid={!!errors.name}
+                {...form.register("name")}
+              />
               <FieldError errors={[errors.name]} />
             </Field>
             {!isEdit ? (
               <Field data-invalid={!!errors.availableQuantity}>
-                <FieldLabel htmlFor="resource-qty">Initial available quantity</FieldLabel>
+                <FieldLabel htmlFor="resource-qty">
+                  Initial available quantity
+                </FieldLabel>
                 <Input
                   id="resource-qty"
                   type="number"
@@ -130,20 +160,32 @@ export const ResourceFormDialog = ({ resource, trigger }: { resource?: ExistingR
                   min={0}
                   step={1}
                   aria-invalid={!!errors.availableQuantity}
-                  {...form.register("availableQuantity", { valueAsNumber: true })}
+                  {...form.register("availableQuantity", {
+                    valueAsNumber: true,
+                  })}
                 />
                 <FieldError errors={[errors.availableQuantity]} />
               </Field>
             ) : null}
             <Field data-invalid={!!errors.description}>
-              <FieldLabel htmlFor="resource-description">Description</FieldLabel>
-              <Textarea id="resource-description" rows={2} {...form.register("description")} />
-              <FieldDescription>Optional.</FieldDescription>
+              <FieldLabel htmlFor="resource-description">
+                Description (optional)
+              </FieldLabel>
+              <Textarea
+                id="resource-description"
+                rows={2}
+                {...form.register("description")}
+              />
               <FieldError errors={[errors.description]} />
             </Field>
           </FieldGroup>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={pending}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setOpen(false)}
+              disabled={pending}
+            >
               Cancel
             </Button>
             <Button type="submit" disabled={pending}>

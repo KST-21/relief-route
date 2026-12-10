@@ -100,3 +100,27 @@ export const StockBadge = ({ insufficient }: { insufficient: boolean }) => {
     </span>
   );
 };
+
+type RegistrationStatus = "PENDING" | "APPROVED" | "REJECTED";
+
+const REGISTRATION_STYLE: Record<RegistrationStatus, { label: string; className: string; icon: LucideIcon }> = {
+  PENDING: { label: "Pending review", className: "border-warning/30 bg-warning/10 text-warning", icon: CircleDashed },
+  APPROVED: { label: "Verified", className: "border-success/30 bg-success/10 text-success", icon: CheckCircle2 },
+  REJECTED: {
+    label: "Rejected",
+    className: "border-destructive/30 bg-destructive/10 text-destructive",
+    icon: CircleSlash,
+  },
+};
+
+/** Shelter registration status: colour + icon + text. */
+export const RegistrationStatusBadge = ({ status }: { status: RegistrationStatus }) => {
+  const style = REGISTRATION_STYLE[status];
+  const Icon = style.icon;
+  return (
+    <span className={cn(base, style.className)}>
+      <Icon aria-hidden />
+      {style.label}
+    </span>
+  );
+};

@@ -183,7 +183,7 @@ export type CommitAllocationInput = z.input<typeof commitAllocationSchema>;
 
 /* ---------------------------- CSV import --------------------------- */
 
-export const RESOURCE_IMPORT_MODES = ["SET", "ADD"] as const;
+export const RESOURCE_IMPORT_MODES = ["ADD", "SET"] as const;
 export type ResourceImportMode = (typeof RESOURCE_IMPORT_MODES)[number];
 
 /** Blank name, unit or description keeps the current value for existing resources. */
@@ -198,6 +198,8 @@ export type ResourceImportRow = z.input<typeof resourceImportRowSchema>;
 
 export const resourceImportSchema = z.object({
   mode: z.enum(RESOURCE_IMPORT_MODES),
+  /** Recorded on every stock change the import makes, after "CSV import: ". */
+  reason: optionalText(200),
   rows: z
     .array(resourceImportRowSchema)
     .min(1, "The file has no rows to import")
@@ -207,3 +209,60 @@ export const resourceImportSchema = z.object({
     }),
 });
 export type ResourceImportInput = z.input<typeof resourceImportSchema>;
+
+/* ------------------------- Accounts and access ------------------------- */
+
+export const emailSchema = z
+  .string()
+  .trim()
+  .min(1, "Email is required")
+  .max(254, "Email is too long")
+  .email("Enter a valid email address")
+  .transform((value) => value.toLowerCase());
+
+export const passwordSchema = z
+  .string()
+  .min(8, "Use at least 8 characters")
+  .max(128, "Use at most 128 characters");
+
+const personName = z.string().trim().min(1, "Name is required").max(100, "Name must be at most 100 characters");
+
+export const loginSchema = z.object({
+  email: emailSchema,
+  // Any length is accepted here; length rules apply when passwords are set.
+  password: z.string().min(1, "Password is required").max(128),
+});
+export type LoginInput = z.input<typeof loginSchema>;
+
+export const depotAccountSchema = z.object({
+  depotName: z.string().trim().min(1, "Depot name is required").max(100, "Name must be at most 100 characters"),
+  officerName: personName,
+  email: emailSchema,
+  password: passwordSchema,
+});
+export type DepotAccountInput = z.input<typeof depotAccountSchema>;
+export type DepotAccountValues = z.output<typeof depotAccountSchema>;
+
+/** Shelter details a chief submits for verification (same rules as officer-created shelters). */
+export const registrationShelterSchema = shelterFormSchema.extend({
+  depotId: z.string().min(1, "Select the depot that supplies your shelter").max(64),
+});
+export type RegistrationShelterInput = z.input<typeof registrationShelterSchema>;
+
+export const registrationAccountSchema = z.object({
+  name: personName,
+  email: emailSchema,
+  password: passwordSchema,
+});
+export type RegistrationAccountInput = z.input<typeof registrationAccountSchema>;
+
+export const registrationReviewSchema = z
+  .object({
+    decision: z.enum(["APPROVE", "REJECT"]),
+    note: optionalText(500),
+  })
+  .refine((review) => review.decision === "APPROVE" || Boolean(review.note), {
+    message: "Explain why the registration is rejected",
+    path: ["note"],
+  });
+export type RegistrationReviewInput = z.input<typeof registrationReviewSchema>;

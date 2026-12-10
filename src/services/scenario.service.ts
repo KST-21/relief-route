@@ -2,59 +2,58 @@ import "server-only";
 import { indexBy } from "@/algorithms/hashing";
 import { prisma } from "@/lib/db/client";
 import { loadDemoScenario } from "@/lib/db/demo-data";
-import { DEMO_SCENARIO_NAME } from "@/lib/constants/demo-scenario";
 import { scenarioSchema, depotSchema, type ScenarioInput } from "@/lib/validations/schemas";
-import { AppError } from "@/lib/errors";
+import { AppError, notFound } from "@/lib/errors";
 import type { ScenarioSnapshot } from "@/types/domain";
 
-/** Returns the working scenario, creating it on first use. */
-export const getActiveScenario = async () => {
-  const existing = await prisma.scenario.findFirst({ orderBy: { createdAt: "asc" } });
-  if (existing) return existing;
-  return prisma.scenario.create({ data: { name: DEMO_SCENARIO_NAME } });
+/** Returns the depot's working scenario, creating it on first use. */
+export const getActiveScenario = async (depotId: string) => {
+  return prisma.scenario.upsert({
+    where: { depotId },
+    create: { depotId, name: "Working scenario" },
+    update: {},
+  });
 };
 
-export const updateScenario = async (input: ScenarioInput) => {
+export const updateScenario = async (depotId: string, input: ScenarioInput) => {
   const values = scenarioSchema.parse(input);
-  const scenario = await getActiveScenario();
+  await getActiveScenario(depotId);
   return prisma.scenario.update({
-    where: { id: scenario.id },
+    where: { depotId },
     data: { name: values.name, description: values.description ?? null },
   });
 };
 
-export const getDepot = async () => {
-  return prisma.depot.findFirst({ include: { node: true } });
+export const getDepot = async (depotId: string) => {
+  const depot = await prisma.depot.findUnique({ where: { id: depotId }, include: { node: true } });
+  if (!depot) throw notFound("Depot");
+  return depot;
 };
 
-/** Creates the depot (and its graph node) if missing, otherwise renames it. */
-export const upsertDepot = async (input: { name: string }) => {
+export const renameDepot = async (depotId: string, input: { name: string }) => {
   const { name } = depotSchema.parse(input);
-  const depot = await getDepot();
-  if (depot) return prisma.depot.update({ where: { id: depot.id }, data: { name } });
-  return prisma.$transaction(async (tx) => {
-    const node = await tx.graphNode.create({ data: { label: "Depot", kind: "DEPOT" } });
-    return tx.depot.create({ data: { name, nodeId: node.id } });
-  });
+  await getDepot(depotId);
+  return prisma.depot.update({ where: { id: depotId }, data: { name } });
 };
 
 /**
- * Captures an immutable snapshot of the current scenario: inventory,
+ * Captures an immutable snapshot of one depot's scenario: inventory,
  * shelters with requests (in registration order) and the road network.
  *
  * All reads run inside one transaction so the snapshot is consistent.
  */
-export const captureScenarioSnapshot = async (): Promise<ScenarioSnapshot> => {
-  const scenario = await getActiveScenario();
+export const captureScenarioSnapshot = async (depotId: string): Promise<ScenarioSnapshot> => {
+  const scenario = await getActiveScenario(depotId);
   const [resources, shelters, depot, nodes, roads] = await prisma.$transaction([
-    prisma.resource.findMany({ orderBy: [{ createdAt: "asc" }, { code: "asc" }] }),
+    prisma.resource.findMany({ where: { depotId }, orderBy: [{ createdAt: "asc" }, { code: "asc" }] }),
     prisma.shelter.findMany({
+      where: { depotId },
       orderBy: { registrationOrder: "asc" },
       include: { requests: true },
     }),
-    prisma.depot.findFirst(),
-    prisma.graphNode.findMany({ orderBy: { createdAt: "asc" } }),
-    prisma.road.findMany({ orderBy: { createdAt: "asc" } }),
+    prisma.depot.findUnique({ where: { id: depotId } }),
+    prisma.graphNode.findMany({ where: { depotId }, orderBy: { createdAt: "asc" } }),
+    prisma.road.findMany({ where: { fromNode: { depotId } }, orderBy: { createdAt: "asc" } }),
   ]);
 
   // Hash table: resource id → resource, for O(1) lookups while converting
@@ -98,11 +97,11 @@ export const captureScenarioSnapshot = async (): Promise<ScenarioSnapshot> => {
 };
 
 /**
- * Restores the fictional demo scenario. Simulation history is kept unless
- * the caller explicitly asks to clear it.
+ * Restores the fictional demo scenario in one depot. Simulation history
+ * is kept unless the caller explicitly asks to clear it.
  */
-export const resetDemoData = async (options: { clearHistory: boolean }) => {
-  await prisma.$transaction((tx) => loadDemoScenario(tx, options), { timeout: 30_000 });
+export const resetDemoData = async (depotId: string, options: { clearHistory: boolean }) => {
+  await prisma.$transaction((tx) => loadDemoScenario(tx, depotId, options), { timeout: 30_000 });
 };
 
 export const assertSimulatable = (snapshot: ScenarioSnapshot) => {

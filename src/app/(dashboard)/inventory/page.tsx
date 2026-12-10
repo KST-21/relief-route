@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import { AlertTriangle, Boxes, FileUp, Plus } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, Boxes, FileUp, History, Plus } from "lucide-react";
 import {
   ExportCsvButton,
   ImportCsvDialog,
@@ -13,6 +14,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { formatNumber } from "@/lib/utils/format";
 import { listResources } from "@/services/inventory.service";
+import { requirePageDepot } from "@/lib/auth/access";
 import { Suspense } from "react";
 import Loading from "../loading";
 
@@ -30,10 +32,11 @@ export default InventoryPage;
 
 const InventoryPageContent = async () => {
   await connection(); // read live data at request time
-  const resources = await listResources();
+  const { depot, canEdit } = await requirePageDepot();
+  const resources = await listResources(depot.id);
   const insufficient = resources.filter((resource) => resource.insufficient);
 
-  const addButton = (
+  const addButton = canEdit ? (
     <ResourceFormDialog
       trigger={
         <Button>
@@ -41,22 +44,30 @@ const InventoryPageContent = async () => {
         </Button>
       }
     />
-  );
+  ) : null;
 
   return (
     <>
       <PageHeader
         title="Inventory"
+        description={depot.name}
         actions={
           <>
-            <ImportCsvDialog
-              resources={resources}
-              trigger={
-                <Button variant="outline">
-                  <FileUp /> Import CSV
-                </Button>
-              }
-            />
+            {canEdit ? (
+              <ImportCsvDialog
+                resources={resources}
+                trigger={
+                  <Button variant="outline">
+                    <FileUp /> Import CSV
+                  </Button>
+                }
+              />
+            ) : null}
+            <Button variant="outline" asChild>
+              <Link href="/inventory/changes">
+                <History /> Stock history
+              </Link>
+            </Button>
             {resources.length > 0 ? <ExportCsvButton /> : null}
             {addButton}
           </>
@@ -84,11 +95,15 @@ const InventoryPageContent = async () => {
         <EmptyState
           icon={Boxes}
           title="No resources"
-          description="Add a supply category such as drinking water, food or medicine."
-          action={addButton}
+          description={
+            canEdit
+              ? "Add a supply category such as drinking water, food or medicine."
+              : "This depot has not added any resources yet."
+          }
+          action={addButton ?? undefined}
         />
       ) : (
-        <ResourcesTable resources={resources} />
+        <ResourcesTable resources={resources} readOnly={!canEdit} />
       )}
     </>
   );

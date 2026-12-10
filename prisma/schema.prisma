@@ -1,6 +1,9 @@
 // ReliefRoute — Emergency Supply Allocation Simulator
 //
-// Live scenario data (editable):
+// Accounts and access:
+//   User · Session · ShelterRegistration · ShelterImage
+//
+// Live scenario data (editable), owned by one depot each:
 //   Scenario · Resource · InventoryAdjustment · Depot · Shelter ·
 //   ShelterRequest · GraphNode · Road
 //
@@ -9,6 +12,9 @@
 //
 // Committed allocations (real distributions of stock):
 //   Allocation · AllocationItem
+//
+// Every depot runs its own scenario: inventory, shelters, road network,
+// simulation runs and allocations all carry the owning depot's id.
 //
 // History tables deliberately do NOT hold foreign keys to live shelters or
 // resources. Each run stores a full JSON snapshot of its inputs, plus
@@ -47,10 +53,100 @@ enum Strategy {
   URGENCY_FIRST
 }
 
+enum UserRole {
+  /// Depot manager: views every depot, creates depot accounts.
+  ADMIN
+  /// Runs one depot's operations.
+  DEPOT_OFFICER
+  /// Represents one shelter; requests supplies once verified.
+  SHELTER_CHIEF
+}
+
+enum RegistrationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  /// Stored lowercase.
+  email        String   @unique
+  name         String
+  /// scrypt hash (see src/lib/auth/password.ts).
+  passwordHash String
+  role         UserRole
+  /// Depot officers only: the depot this account runs (one account per depot).
+  depotId      String?  @unique
+  depot        Depot?   @relation(fields: [depotId], references: [id], onDelete: Cascade)
+  /// Shelter chiefs only: their shelter, set when the registration is approved.
+  shelterId    String?  @unique
+  shelter      Shelter? @relation(fields: [shelterId], references: [id], onDelete: SetNull)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sessions     Session[]
+  registration ShelterRegistration?  @relation("Applicant")
+  reviews      ShelterRegistration[] @relation("Reviewer")
+}
+
+/// A signed-in browser. The cookie holds a random token; only its SHA-256
+/// hash is stored here, so a database leak does not expose live sessions.
+model Session {
+  id        String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+/// A shelter chief's application. Approval creates the Shelter (and its
+/// graph node) and links it to the chief's account.
+model ShelterRegistration {
+  id           String             @id @default(cuid())
+  userId       String             @unique
+  user         User               @relation("Applicant", fields: [userId], references: [id], onDelete: Cascade)
+  depotId      String
+  depot        Depot              @relation(fields: [depotId], references: [id], onDelete: Cascade)
+  code         String
+  name         String
+  population   Int
+  urgency      UrgencyLevel
+  status       RegistrationStatus @default(PENDING)
+  reviewNote   String?
+  reviewedAt   DateTime?
+  reviewedById String?
+  reviewedBy   User?              @relation("Reviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  submittedAt  DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  images       ShelterImage[]
+
+  @@index([depotId, status])
+}
+
+/// A photo uploaded with a registration (5–10 per registration).
+model ShelterImage {
+  id             String              @id @default(cuid())
+  registrationId String
+  registration   ShelterRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  position       Int
+  contentType    String
+  size           Int
+  data           Bytes
+  createdAt      DateTime            @default(now())
+
+  @@index([registrationId, position])
+}
+
 /// Metadata for the working scenario. Simulation runs reference it so
 /// history can be grouped by scenario.
 model Scenario {
   id          String          @id @default(cuid())
+  /// One working scenario per depot.
+  depotId     String          @unique
+  depot       Depot           @relation(fields: [depotId], references: [id], onDelete: Cascade)
   name        String
   description String?
   createdAt   DateTime        @default(now())
@@ -61,8 +157,10 @@ model Scenario {
 /// A supply category held at the depot. Each resource has independent stock.
 model Resource {
   id                String                @id @default(cuid())
-  /// Human-readable unique resource ID, e.g. "WATER".
-  code              String                @unique
+  depotId           String
+  depot             Depot                 @relation(fields: [depotId], references: [id], onDelete: Cascade)
+  /// Human-readable resource ID, unique within its depot, e.g. "WATER".
+  code              String
   name              String
   unit              String
   availableQuantity Int
@@ -71,25 +169,33 @@ model Resource {
   updatedAt         DateTime              @updatedAt
   requests          ShelterRequest[]
   adjustments       InventoryAdjustment[]
+
+  @@unique([depotId, code])
 }
 
 /// Audit log of manual stock adjustments.
 model InventoryAdjustment {
-  id             String   @id @default(cuid())
+  id             String      @id @default(cuid())
   resourceId     String
-  resource       Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  resource       Resource    @relation(fields: [resourceId], references: [id], onDelete: Cascade)
   delta          Int
   quantityBefore Int
   quantityAfter  Int
   reason         String?
-  createdAt      DateTime @default(now())
+  /// Set when the change was made by a committed allocation.
+  allocationId   String?
+  allocation     Allocation? @relation(fields: [allocationId], references: [id], onDelete: SetNull)
+  createdAt      DateTime    @default(now())
 
   @@index([resourceId, createdAt])
+  @@index([allocationId])
 }
 
 /// A node of the simulated road network: either the depot or a shelter.
 model GraphNode {
   id            String   @id @default(cuid())
+  depotId       String
+  owner         Depot    @relation("DepotNodes", fields: [depotId], references: [id], onDelete: Cascade)
   label         String
   kind          NodeKind
   positionX     Float    @default(0)
@@ -101,22 +207,35 @@ model GraphNode {
   outgoingRoads Road[]   @relation("RoadFrom")
   incomingRoads Road[]   @relation("RoadTo")
 
-  @@index([kind])
+  @@index([depotId, kind])
 }
 
+/// A supply depot. Each depot owns its scenario: inventory, shelters,
+/// road network, simulation runs and allocations.
 model Depot {
-  id        String    @id @default(cuid())
-  name      String
-  nodeId    String    @unique
-  node      GraphNode @relation(fields: [nodeId], references: [id], onDelete: Restrict)
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  id            String                @id @default(cuid())
+  name          String
+  /// The depot's own node in its road network (the routing source).
+  nodeId        String                @unique
+  node          GraphNode             @relation(fields: [nodeId], references: [id], onDelete: Restrict)
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+  officer       User?
+  scenario      Scenario?
+  nodes         GraphNode[]           @relation("DepotNodes")
+  resources     Resource[]
+  shelters      Shelter[]
+  registrations ShelterRegistration[]
+  runs          SimulationRun[]
+  allocations   Allocation[]
 }
 
 model Shelter {
   id                String           @id @default(cuid())
-  /// Human-readable unique shelter ID, e.g. "A-01".
-  code              String           @unique
+  depotId           String
+  depot             Depot            @relation(fields: [depotId], references: [id], onDelete: Cascade)
+  /// Human-readable shelter ID, unique within its depot, e.g. "A-01".
+  code              String
   name              String
   population        Int
   urgency           UrgencyLevel
@@ -128,8 +247,11 @@ model Shelter {
   nodeId            String           @unique
   node              GraphNode        @relation(fields: [nodeId], references: [id], onDelete: Cascade)
   requests          ShelterRequest[]
+  /// The shelter chief's account, when the shelter registered itself.
+  chief             User?
 
-  @@index([urgency])
+  @@unique([depotId, code])
+  @@index([depotId, urgency])
 }
 
 /// How much of one resource a shelter needs. One row per (shelter, resource).
@@ -170,6 +292,8 @@ model Road {
 model SimulationRun {
   id                String             @id @default(cuid())
   runNumber         Int                @unique @default(autoincrement())
+  depotId           String
+  depot             Depot              @relation(fields: [depotId], references: [id], onDelete: Cascade)
   scenarioId        String?
   scenario          Scenario?          @relation(fields: [scenarioId], references: [id], onDelete: SetNull)
   /// Scenario name at execution time.
@@ -193,7 +317,7 @@ model SimulationRun {
   allocationResults AllocationResult[]
   routeResults      RouteResult[]
 
-  @@index([executedAt])
+  @@index([depotId, executedAt])
   @@index([mode])
   @@index([scenarioId])
 }
@@ -251,17 +375,20 @@ model RouteResult {
 /// requests in the same transaction. Like simulation history, items copy
 /// codes and names so later edits or deletions never change the record.
 model Allocation {
-  id               String           @id @default(cuid())
-  allocationNumber Int              @unique @default(autoincrement())
+  id               String                @id @default(cuid())
+  allocationNumber Int                   @unique @default(autoincrement())
+  depotId          String
+  depot            Depot                 @relation(fields: [depotId], references: [id], onDelete: Cascade)
   /// Strategy used to draft the plan; null when it was entered manually.
   strategy         Strategy?
   note             String?
-  allocatedAt      DateTime         @default(now())
+  allocatedAt      DateTime              @default(now())
   totalQuantity    Int
   shelterCount     Int
   items            AllocationItem[]
+  adjustments      InventoryAdjustment[]
 
-  @@index([allocatedAt])
+  @@index([depotId, allocatedAt])
 }
 
 /// One (shelter, resource) line of a committed allocation.
