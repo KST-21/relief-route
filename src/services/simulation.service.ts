@@ -77,18 +77,23 @@ export const executeAndPersist = async (mode: RunMode, snapshot: ScenarioSnapsho
   const algorithmMs =
     results.reduce((total, result) => total + result.durationMs, 0) + (routeAnalysis.metrics?.durationMs ?? 0);
 
-  // Nested writes run in a single transaction.
-  return prisma.simulationRun.create({
+  // One transaction: bumping the depot's counter locks its row, so two runs
+  // started at once still get consecutive numbers (1, 2, 3… per depot).
+  return prisma.$transaction(async (tx) => {
+    const { lastRunNumber: runNumber } = await tx.depot.update({
+      where: { id: depotId },
+      data: { lastRunNumber: { increment: 1 } },
+      select: { lastRunNumber: true },
+    });
+    return tx.simulationRun.create({
     data: {
       depotId,
-      scenarioId: snapshot.scenarioId,
-      scenarioName: snapshot.scenarioName,
+      runNumber,
       mode,
       scenarioSnapshot: toJson(snapshot),
       strategyResults: toJson(storedResults),
       routeMetrics: toJson(routeMetrics),
       totalRequested: results[0].summary.totalRequested,
-      totalInitialStock: results[0].summary.totalInitialStock,
       shelterCount: snapshot.shelters.length,
       durationMs: Math.round(algorithmMs * 1000) / 1000,
       allocationResults: { createMany: { data: allocationRows } },
@@ -102,11 +107,11 @@ export const executeAndPersist = async (mode: RunMode, snapshot: ScenarioSnapsho
             totalTravelTime: route.totalTravelTime,
             hops: route.hops,
             pathLabels: route.pathLabels,
-            pathNodeIds: route.pathNodeIds,
           })),
         },
       },
     },
+    });
   });
 };
 
@@ -144,11 +149,9 @@ export const listRuns = async (depotId: string, options: { page?: number; pageSi
 const runListSelect = {
   id: true,
   runNumber: true,
-  scenarioName: true,
   mode: true,
   executedAt: true,
   totalRequested: true,
-  totalInitialStock: true,
   shelterCount: true,
   durationMs: true,
   strategyResults: true,
@@ -204,13 +207,10 @@ export const getRunReport = async (depotId: string, id: string) => {
   return {
     id: run.id,
     runNumber: run.runNumber,
-    scenarioId: run.scenarioId,
-    scenarioName: run.scenarioName,
     mode: run.mode,
     executedAt: run.executedAt,
     durationMs: run.durationMs,
     totalRequested: run.totalRequested,
-    totalInitialStock: run.totalInitialStock,
     snapshot,
     strategies,
     routes: run.routeResults,

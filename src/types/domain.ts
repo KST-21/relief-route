@@ -84,8 +84,6 @@ export interface RoadSnapshot {
 }
 
 export interface ScenarioSnapshot {
-  scenarioId: string | null;
-  scenarioName: string;
   capturedAt: string;
   depot: { id: string; name: string; nodeId: string } | null;
   resources: ResourceSnapshot[];

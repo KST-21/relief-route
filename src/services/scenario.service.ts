@@ -2,27 +2,9 @@ import "server-only";
 import { indexBy } from "@/algorithms/hashing";
 import { prisma } from "@/lib/db/client";
 import { loadDemoScenario } from "@/lib/db/demo-data";
-import { scenarioSchema, depotSchema, type ScenarioInput } from "@/lib/validations/schemas";
+import { depotSchema } from "@/lib/validations/schemas";
 import { AppError, notFound } from "@/lib/errors";
 import type { ScenarioSnapshot } from "@/types/domain";
-
-/** Returns the depot's working scenario, creating it on first use. */
-export const getActiveScenario = async (depotId: string) => {
-  return prisma.scenario.upsert({
-    where: { depotId },
-    create: { depotId, name: "Working scenario" },
-    update: {},
-  });
-};
-
-export const updateScenario = async (depotId: string, input: ScenarioInput) => {
-  const values = scenarioSchema.parse(input);
-  await getActiveScenario(depotId);
-  return prisma.scenario.update({
-    where: { depotId },
-    data: { name: values.name, description: values.description ?? null },
-  });
-};
 
 export const getDepot = async (depotId: string) => {
   const depot = await prisma.depot.findUnique({ where: { id: depotId }, include: { node: true } });
@@ -43,7 +25,6 @@ export const renameDepot = async (depotId: string, input: { name: string }) => {
  * All reads run inside one transaction so the snapshot is consistent.
  */
 export const captureScenarioSnapshot = async (depotId: string): Promise<ScenarioSnapshot> => {
-  const scenario = await getActiveScenario(depotId);
   const [resources, shelters, depot, nodes, roads] = await prisma.$transaction([
     prisma.resource.findMany({ where: { depotId }, orderBy: [{ createdAt: "asc" }, { code: "asc" }] }),
     prisma.shelter.findMany({
@@ -61,8 +42,6 @@ export const captureScenarioSnapshot = async (depotId: string): Promise<Scenario
   const resourcesById = indexBy(resources, (resource) => resource.id);
 
   return {
-    scenarioId: scenario.id,
-    scenarioName: scenario.name,
     capturedAt: new Date().toISOString(),
     depot: depot ? { id: depot.id, name: depot.name, nodeId: depot.nodeId } : null,
     resources: resources.map((resource) => ({

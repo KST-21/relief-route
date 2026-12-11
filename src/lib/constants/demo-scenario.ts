@@ -22,10 +22,6 @@
  */
 import type { UrgencyLevel } from "@/types/domain";
 
-export const DEMO_SCENARIO_NAME = "Demo Scenario — Riverside District";
-export const DEMO_SCENARIO_DESCRIPTION =
-  "Fictional four-shelter scenario with limited water, food and medicine stock, used to compare allocation strategies.";
-
 export const DEMO_DEPOT = {
   name: "Central Supply Depot",
   position: { x: 0, y: 260 },

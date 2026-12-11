@@ -58,12 +58,23 @@ describeWithDb("simulation.service (database)", async () => {
     const network = await routes.getRoadNetwork(demo.depotId);
     await routes.updateRoad(demo.depotId, network.roads[0].id, { blocked: true, travelTime: 500 });
     await shelters.deleteShelter(demo.depotId, list.find((s) => s.code === "B-02")!.id);
-    await scenario.updateScenario(demo.depotId, { name: "Renamed scenario" });
 
     const reread = await simulation.getRunReport(demo.depotId, run.id);
     expect(reread).toEqual(original);
     expect(reread.snapshot.resources.find((r) => r.code === "WATER")?.available).toBe(100);
     expect(reread.snapshot.shelters.find((s) => s.code === "A-01")?.urgency).toBe("CRITICAL");
+  });
+
+  it("numbers runs 1, 2, 3 per depot", async () => {
+    const first = await simulation.runSimulation(demo.depotId, { mode: "URGENCY_FIRST" });
+    const second = await simulation.runSimulation(demo.depotId, { mode: "COMPARISON" });
+    expect([first.runNumber, second.runNumber]).toEqual([1, 2]);
+    // Deleting the latest run does not reuse its number.
+    await simulation.deleteRun(demo.depotId, second.id);
+    expect((await simulation.runSimulation(demo.depotId, { mode: "COMPARISON" })).runNumber).toBe(3);
+    // Clearing history starts again at 1.
+    await scenario.resetDemoData(demo.depotId, { clearHistory: true });
+    expect((await simulation.runSimulation(demo.depotId, { mode: "COMPARISON" })).runNumber).toBe(1);
   });
 
   it("history survives a demo reset unless clearing is requested", async () => {

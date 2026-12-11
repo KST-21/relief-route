@@ -26,13 +26,12 @@ describeWithDb("depot isolation (database)", async () => {
   });
   afterAll(() => prisma.$disconnect());
 
-  it("creates a depot with its node, scenario and officer account", async () => {
+  it("creates a depot with its node and officer account", async () => {
     const officer = await prisma.user.findUniqueOrThrow({ where: { email: "north@example.org" } });
     expect(officer).toMatchObject({ role: "DEPOT_OFFICER", depotId: other, shelterId: null });
     expect(officer.passwordHash).not.toContain("north-password");
-    const depot = await prisma.depot.findUniqueOrThrow({ where: { id: other }, include: { node: true, scenario: true } });
+    const depot = await prisma.depot.findUniqueOrThrow({ where: { id: other }, include: { node: true } });
     expect(depot.node).toMatchObject({ kind: "DEPOT", depotId: other });
-    expect(depot.scenario).not.toBeNull();
     await expect(
       accounts.createDepotAccount({ depotName: "Again", officerName: "X", email: "north@example.org", password: "12345678" }),
     ).rejects.toMatchObject({ code: "CONFLICT" });

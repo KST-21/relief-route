@@ -134,14 +134,7 @@ export const nodePositionSchema = z.object({
   y: z.number().finite(),
 });
 
-/* ---------------------------- Scenario ---------------------------- */
-
-export const scenarioSchema = z.object({
-  name: z.string().trim().min(1, "Scenario name is required").max(100, "Name must be at most 100 characters"),
-  description: optionalText(500),
-});
-export type ScenarioInput = z.input<typeof scenarioSchema>;
-export type ScenarioValues = z.output<typeof scenarioSchema>;
+/* ----------------------------- Depot ----------------------------- */
 
 export const depotSchema = z.object({
   name: z.string().trim().min(1, "Depot name is required").max(100),

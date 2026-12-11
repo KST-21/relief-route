@@ -80,7 +80,7 @@ const CompareRunsPageContent = async ({ searchParams }: { searchParams: Promise<
                 <Badge variant="secondary">{RUN_MODE_LABEL[report.mode]}</Badge>
               </CardTitle>
               <CardDescription>
-                {report.scenarioName} · <DateTime value={report.executedAt} />
+                <DateTime value={report.executedAt} />
               </CardDescription>
             </CardHeader>
             <CardContent className="text-sm">

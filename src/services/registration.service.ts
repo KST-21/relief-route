@@ -59,7 +59,7 @@ export const validateImages = (images: UploadedImage[]) => {
         images: "Each photo must be at most 1 MB",
       });
     }
-    return { position, contentType, size: image.data.byteLength, data: Buffer.from(image.data) };
+    return { position, contentType, data: Buffer.from(image.data) };
   });
 };
 
@@ -164,7 +164,7 @@ export const resubmitRegistration = async (
   );
 };
 
-const imageSummarySelect = { id: true, position: true, contentType: true, size: true } as const;
+const imageSummarySelect = { id: true, position: true, contentType: true } as const;
 
 /** The chief's own registration, with photo metadata (not the bytes). */
 export const getRegistrationForUser = async (userId: string) => {

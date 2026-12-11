@@ -19,7 +19,7 @@ export const resetToDemo = async (): Promise<string> => {
   const { prisma } = await import("@/lib/db/client");
   const { createDepotRecord, loadDemoScenario } = await import("@/lib/db/demo-data");
   await prisma.$executeRawUnsafe(
-    'TRUNCATE "User", "Session", "ShelterRegistration", "ShelterImage", "Depot", "GraphNode", "Scenario", "Resource", "SimulationRun", "Allocation" CASCADE',
+    'TRUNCATE "User", "Session", "ShelterRegistration", "ShelterImage", "Depot", "GraphNode", "Resource", "SimulationRun", "Allocation" CASCADE',
   );
   demo.depotId = await prisma.$transaction(
     async (tx) => {

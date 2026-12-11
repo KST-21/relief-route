@@ -59,7 +59,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     title: "Settings",
     href: "/settings",
     icon: Settings,
-    description: "Scenario, depot and appearance",
+    description: "Depot, appearance and demo data",
     roles: ["ADMIN", "DEPOT_OFFICER", "SHELTER_CHIEF"],
   },
 ];

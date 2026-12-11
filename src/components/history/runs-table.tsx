@@ -16,7 +16,6 @@ import { RUN_MODE_LABEL, STRATEGY_LABEL, type AllocationStrategy, type RunMode }
 export interface RunRow {
   id: string;
   runNumber: number;
-  scenarioName: string;
   mode: RunMode;
   executedAt: Date;
   totalRequested: number;
@@ -81,7 +80,6 @@ export const RunsTable = ({ runs, selectable = false }: { runs: RunRow[]; select
                   <Link href={`/history/${run.id}`} className="font-medium text-primary hover:underline">
                     #{run.runNumber}
                   </Link>
-                  <span className="block max-w-48 truncate text-xs text-muted-foreground">{run.scenarioName}</span>
                 </TableCell>
                 <TableCell>
                   <Badge variant="secondary">{RUN_MODE_LABEL[run.mode]}</Badge>

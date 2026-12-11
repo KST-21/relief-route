@@ -13,8 +13,6 @@ import {
   DEMO_DEPOT,
   DEMO_RESOURCES,
   DEMO_ROADS,
-  DEMO_SCENARIO_DESCRIPTION,
-  DEMO_SCENARIO_NAME,
   DEMO_SHELTERS,
   DEPOT_KEY,
 } from "@/lib/constants/demo-scenario";
@@ -27,7 +25,7 @@ export interface LoadDemoOptions {
 }
 
 /**
- * Creates a depot with its routing node and an empty working scenario.
+ * Creates a depot with its routing node.
  * The node needs the depot's id and the depot needs the node's, so the
  * node is created first with a pre-generated depot id.
  */
@@ -46,7 +44,6 @@ export const createDepotRecord = async (
     },
   });
   const depot = await tx.depot.create({ data: { id: depotId, name: input.name, nodeId: node.id } });
-  await tx.scenario.create({ data: { depotId, name: `${input.name} scenario` } });
   return depot;
 };
 
@@ -57,6 +54,8 @@ export const loadDemoScenario = async (tx: Tx, depotId: string, options: LoadDem
     // Result rows cascade from SimulationRun, items from Allocation.
     await tx.simulationRun.deleteMany({ where: { depotId } });
     await tx.allocation.deleteMany({ where: { depotId } });
+    // With no runs left, numbering starts again at 1.
+    await tx.depot.update({ where: { id: depotId }, data: { lastRunNumber: 0 } });
   }
 
   // Clear this depot's live data. Roads, shelters and requests cascade from
@@ -66,12 +65,6 @@ export const loadDemoScenario = async (tx: Tx, depotId: string, options: LoadDem
   await tx.graphNode.update({
     where: { id: depot.nodeId },
     data: { label: "Depot", positionX: DEMO_DEPOT.position.x, positionY: DEMO_DEPOT.position.y },
-  });
-
-  await tx.scenario.upsert({
-    where: { depotId },
-    create: { depotId, name: DEMO_SCENARIO_NAME, description: DEMO_SCENARIO_DESCRIPTION },
-    update: { name: DEMO_SCENARIO_NAME, description: DEMO_SCENARIO_DESCRIPTION },
   });
 
   const resourceIdByCode = new Map<string, string>();

@@ -1,18 +1,12 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { PageHeader } from "@/components/layout/page-header";
-import { DepotForm, ScenarioForm } from "@/components/settings/scenario-form";
+import { DepotForm } from "@/components/settings/depot-form";
 import { ResetDemoCard } from "@/components/settings/reset-demo-card";
 import { ThemeSettings } from "@/components/settings/theme-settings";
 import { TimeZoneSettings } from "@/components/settings/time-zone-settings";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { getActiveScenario, getDepot } from "@/services/scenario.service";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { getDepot } from "@/services/scenario.service";
 import { countRuns } from "@/services/simulation.service";
 import { requirePageDepot, requirePageUser } from "@/lib/auth/access";
 import { Suspense } from "react";
@@ -44,7 +38,7 @@ const SettingsPageContent = async () => {
       </CardContent>
     </Card>
   );
-  // Scenario, depot and demo data belong to the depot officer.
+  // Depot and demo data belong to the depot officer.
   if (user.role !== "DEPOT_OFFICER") {
     return (
       <>
@@ -55,8 +49,7 @@ const SettingsPageContent = async () => {
   }
 
   const { depot: current } = await requirePageDepot({ officerOnly: true });
-  const [scenario, depot, runCount] = await Promise.all([
-    getActiveScenario(current.id),
+  const [depot, runCount] = await Promise.all([
     getDepot(current.id),
     countRuns(current.id),
   ]);
@@ -67,26 +60,13 @@ const SettingsPageContent = async () => {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Scenario</CardTitle>
-            <CardDescription>
-              The name is recorded with every simulation run.
-            </CardDescription>
+            <CardTitle>Supply depot</CardTitle>
           </CardHeader>
           <CardContent>
-            <ScenarioForm scenario={scenario} />
+            <DepotForm depot={depot} />
           </CardContent>
         </Card>
-        <div className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Supply depot</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <DepotForm depot={depot} />
-            </CardContent>
-          </Card>
-          {appearance}
-        </div>
+        {appearance}
       </div>
       <Card className="border-destructive/40">
         <CardHeader>

@@ -35,7 +35,7 @@ An academic **Data Structures & Algorithms** project. ReliefRoute simulates the 
 | **Route Planner** | Interactive React Flow graph: add, remove, edit, block and unblock roads; drag nodes; select a shelter to highlight its shortest path; route table with reachability. Routes recalculate after every change. |
 | **Reports** | Per-run report: snapshot, allocation results per shelter and per resource, remaining stock, unmet demand, satisfaction status, routes, measured operation counts, charts and data-driven trade-off analysis. JSON export. |
 | **Simulation History** | Paginated list of all runs, plus a run-vs-run comparison. Results are immutable after later scenario edits. |
-| **Settings** | Scenario name and description, depot, theme (light, dark or system), and a demo reset that keeps history unless you explicitly ask to delete it. |
+| **Settings** | Depot name, theme (light, dark or system), and a demo reset that keeps history unless you explicitly ask to delete it. |
 | **Accounts** | Email and password sign-in for every role. Admins create depot accounts; shelter chiefs register themselves with 5–10 photos of their shelter. |
 | **Registrations** | Depot officers review each shelter registration's photos, then verify it (creating the shelter and its road-network node) or reject it with a note the chief can act on. |
 | **My Shelter** | A verified shelter chief edits their shelter's supply requests and sees the supplies it has received. |
@@ -257,7 +257,7 @@ Road network: Depot–A-01 12, Depot–B-02 7, B-02–A-01 3, Depot–C-03 20, B
 ## Design decisions & assumptions
 
 - **Simulations are what-if experiments.** They never change live stock or requests, so strategies can be compared fairly on the same scenario. "Total allocated" on the dashboard refers to the latest run.
-- **One working scenario per depot.** The depot's `Scenario` record names it, and every run stores a full snapshot plus the scenario name at run time.
+- **One working set of data per depot.** Runs are numbered per depot (1, 2, 3…) and each stores a full snapshot of its inputs.
 - **Admins view, officers change.** Admins see a depot's Dashboard, Inventory and Reports read-only; links into officer-only pages are shown as plain text for them.
 - **A verified shelter is an ordinary shelter.** Approval creates it exactly as an officer would; until then it is not part of simulations, allocation or routing. Deleting a shelter keeps the chief's account but unlinks it.
 - **Photo uploads and hosting limits:** server actions accept up to 11 MB (`next.config.ts`), but Vercel functions cap request bodies at 4.5 MB. Browser-side compression keeps 10 photos well under that.
